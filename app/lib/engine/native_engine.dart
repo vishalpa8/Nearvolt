@@ -398,7 +398,7 @@ class NativeEngine implements TransferEngine, NearvoltEvents {
   }
 
   @override
-  void shareApp(String text) => _platform.shareApp(text);
+  Future<void> shareApk() => _platform.shareApk();
 
   @override
   Future<String?> checkForUpdate() async {

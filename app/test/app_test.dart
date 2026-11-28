@@ -63,12 +63,12 @@ void main() {
     expect(engine.tapped.hasListener, isTrue);
   });
 
-  testWidgets('Share opens the share sheet with where to get Nearvolt', (tester) async {
+  testWidgets('the arrow at the top right sends the app file at once, with nothing to choose first', (tester) async {
     await open(tester);
-    await tester.tap(find.byTooltip('Share Nearvolt'));
+    await tester.tap(find.byTooltip('Send the Nearvolt app'));
     await tester.pump();
-    expect(engine.shared, [shareText]);
-    expect(shareText, contains('https://github.com/vishalpa8/Nearvolt/releases/latest'));
+    expect(engine.apkShares, 1);
+    expect(find.textContaining('link'), findsNothing);
   });
 
   testWidgets('checks for updates only when asked', (tester) async {

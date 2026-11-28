@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart';
-import '../engine/messages.dart';
 import '../engine/models.dart';
 import '../theme.dart';
 import '../ui/molecules.dart';
@@ -148,8 +147,8 @@ class _HomePageState extends State<HomePage> {
           TextButton(onPressed: _updating ? null : _update, child: const Text('Check for updates')),
         // Anyone can be sent the link: it opens the phone's own share sheet.
         IconButton(
-          onPressed: () => widget.engine.shareApp(shareText),
-          tooltip: 'Share Nearvolt',
+          onPressed: () => widget.engine.shareApk(),
+          tooltip: 'Send the Nearvolt app',
           icon: const Icon(Icons.north_east_rounded, color: AppColors.accent),
         ),
       ],

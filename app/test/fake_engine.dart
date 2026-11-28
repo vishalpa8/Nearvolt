@@ -105,10 +105,10 @@ class FakeEngine implements TransferEngine {
     return canSkip;
   }
 
-  final shared = <String>[];
+  int apkShares = 0;
 
   @override
-  void shareApp(String text) => shared.add(text);
+  Future<void> shareApk() async => apkShares++;
 
   @override
   void queue(Selection what) => queued.add(what);

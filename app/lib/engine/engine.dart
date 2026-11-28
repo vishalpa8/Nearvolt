@@ -64,8 +64,8 @@ abstract interface class TransferEngine {
   /// Ends the open connection; the other phone is told.
   void disconnect();
 
-  /// Opens the system share sheet with 	ext.
-  void shareApp(String text);
+  /// Opens the system share sheet with this app's own APK file.
+  Future<void> shareApk();
 
   /// The version of an available update, if any. Throws when GitHub can't be
   /// reached.

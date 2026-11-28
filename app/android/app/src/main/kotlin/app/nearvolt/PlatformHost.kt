@@ -36,6 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import androidx.core.content.FileProvider
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import java.io.File
@@ -337,10 +338,22 @@ class PlatformHost(private val activity: MainActivity, private val events: Nearv
 
     override fun updateTickets(tapTicket: String, port: Long) = nfc.serve(tapTicket)
 
-    override fun shareApp(text: String) {
-        AppLog.write("share", "opening the share sheet")
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-        activity.startActivity(Intent.createChooser(send, "Share Nearvolt"))
+    /** Copies this app's own APK (about 21 MB) aside and opens the share sheet with it. */
+    override suspend fun shareApk() {
+        val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "app"
+        val file = withContext(Dispatchers.IO) {
+            val dir = File(context.cacheDir, "share").apply { mkdirs() }
+            // One copy at a time: an older one is no use to anyone.
+            dir.listFiles()?.forEach { it.delete() }
+            File(dir, "Nearvolt-$version.apk").also { File(context.applicationInfo.sourceDir).copyTo(it, overwrite = true) }
+        }
+        AppLog.write("share", "sharing ${file.name}, ${file.length()} bytes")
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("application/vnd.android.package-archive")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        activity.startActivity(Intent.createChooser(send, "Send Nearvolt"))
     }
 
     override fun releaseSelection(token: Long) = NativeBridge.release(token)

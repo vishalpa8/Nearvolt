@@ -192,8 +192,10 @@ abstract class NearvoltPlatform {
 
   void leaveWifi();
 
-  /// Opens Android's share sheet with 	ext, so the app can be passed on in any chat.
-  void shareApp(String text);
+  /// Opens Android's share sheet with this app's own APK file, so it can be passed on
+  /// in any chat, over Bluetooth or Nearby Share, with no internet.
+  @async
+  void shareApk();
 
   void startTransferService(String title);
 

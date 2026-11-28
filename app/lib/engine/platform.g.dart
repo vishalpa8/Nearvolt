@@ -1043,15 +1043,16 @@ class NearvoltPlatform {
     ;
   }
 
-  /// Opens Android's share sheet with 	ext, so the app can be passed on in any chat.
-  Future<void> shareApp(String text) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.nearvolt.NearvoltPlatform.shareApp$pigeonVar_messageChannelSuffix';
+  /// Opens Android's share sheet with this app's own APK file, so it can be passed on
+  /// in any chat, over Bluetooth or Nearby Share, with no internet.
+  Future<void> shareApk() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.nearvolt.NearvoltPlatform.shareApk$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[text]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
         pigeonVar_replyList,
