@@ -291,8 +291,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Sent and verified'), findsOneWidget);
-    expect(find.text('Waiting its turn'), findsOneWidget);
+    expect(find.textContaining('· sent'), findsOneWidget);
+    expect(find.textContaining('· waiting'), findsOneWidget);
 
     // Back asks first, and staying keeps the connection.
     tester.state<NavigatorState>(find.byType(Navigator)).maybePop();
@@ -399,7 +399,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Skipped · not sent'), findsOneWidget);
+    expect(find.text('Cancelled · not sent'), findsOneWidget);
     expect(find.byTooltip('Skip clip.mp4'), findsNothing);
   });
 
@@ -416,7 +416,7 @@ void main() {
     expect(find.textContaining('needs the latest Nearvolt'), findsOneWidget);
   });
 
-  testWidgets('cancelling a batch asks first and leaves the other batches alone', (tester) async {
+  testWidgets('Cancel asks first, then stops everything not through yet, and finished files stay', (tester) async {
     await connectByCode(tester);
     engine.sending!.add(
       connected.copyWith(
@@ -427,22 +427,69 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Cancel batch'), findsNWidgets(2));
+    expect(find.text('Cancel'), findsOneWidget);
 
-    await tester.tap(find.text('Cancel batch').last);
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(find.text('Cancel this batch?'), findsOneWidget);
+    expect(find.text('Cancel what is left?'), findsOneWidget);
+    expect(find.textContaining('3 files that haven\'t finished won\'t be sent'), findsOneWidget);
     await tester.tap(find.text('Keep going'));
     await tester.pumpAndSettle();
     expect(engine.cancelledBatches, isEmpty);
 
-    await tester.tap(find.text('Cancel batch').first);
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Cancel batch').last);
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
     await tester.pumpAndSettle();
-    expect(engine.cancelledBatches.length, 1);
+    expect(engine.cancelledBatches, [0, 1]);
   });
 
+  testWidgets('the cross is there while a file is moving or waiting, and gone once it is sent', (tester) async {
+    await connectByCode(tester);
+    engine.sending!.add(connected.copyWith(batches: [goaBatch]));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Skip clip.mp4'), findsOneWidget);
+    expect(find.byTooltip('Skip Notes.pdf'), findsOneWidget);
+    expect(find.byTooltip('Skip IMG_0001.jpg'), findsNothing);
+
+    engine.sending!.add(
+      connected.copyWith(
+        batches: [
+          goaBatch.copyWith(
+            rows: [
+              goaRows[0],
+              goaRows[1].copyWith(state: FileState.done, bytes: goaRows[1].size),
+              goaRows[2],
+            ],
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Skip clip.mp4'), findsNothing, reason: 'sent, so nothing left to cancel');
+    expect(find.byTooltip('Skip Notes.pdf'), findsOneWidget);
+  });
+
+  testWidgets('several files can move at once, each with its own bar, and the summary says so', (tester) async {
+    await connectByCode(tester);
+    final rows = [
+      const BatchFile(name: 'a.mp4', size: 800000000, state: FileState.moving, bytes: 400000000),
+      const BatchFile(name: 'b.mov', size: 240000000, state: FileState.moving, bytes: 170000000),
+      const BatchFile(name: 'c.pdf', size: 18000000, state: FileState.moving, bytes: 3600000),
+      const BatchFile(name: 'd.txt', size: 1000),
+    ];
+    engine.sending!.add(
+      connected.copyWith(
+        batches: [Batch(id: 0, files: 4, bytes: 1058001000, state: BatchState.moving, rows: rows)],
+        progress: const Progress(doneBytes: 573600000, totalBytes: 1058001000, doneFiles: 0, totalFiles: 4),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(LinearProgressIndicator), findsNWidgets(4), reason: 'three files and the overall bar');
+    expect(find.textContaining('3 moving at once'), findsOneWidget);
+    expect(find.text('Files'), findsOneWidget);
+    expect(find.text('Cancel batch'), findsNothing);
+  });
   testWidgets('a connection that has ended offers nothing to cancel or skip', (tester) async {
     await connectByCode(tester);
     engine.sending!.add(
@@ -452,7 +499,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Cancel batch'), findsNothing);
+    expect(find.text('Cancel'), findsNothing);
     expect(find.byTooltip('Skip clip.mp4'), findsNothing);
   });
 
@@ -844,7 +891,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Received and verified'), findsNWidgets(2));
+    expect(find.textContaining('· received'), findsNWidgets(2));
 
     engine.receiving!.add(connected.copyWith(phase: LinkPhase.ended, endedByPeer: true));
     await tester.pumpAndSettle();

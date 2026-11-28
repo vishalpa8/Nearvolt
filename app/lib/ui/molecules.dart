@@ -162,32 +162,6 @@ class FileRow extends StatelessWidget {
   }
 }
 
-class StatCell extends StatelessWidget {
-  const StatCell({super.key, required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Expanded(
-      child: Column(
-        children: [
-          Text(label, style: text.bodySmall),
-          const SizedBox(height: Space.xs),
-          Text(
-            value,
-            style: text.titleMedium?.copyWith(fontFeatures: tabularFigures),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Total size and file count of a selection.
 class SummaryCard extends StatelessWidget {
   const SummaryCard({super.key, required this.files, required this.bytes});

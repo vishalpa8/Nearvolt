@@ -187,9 +187,9 @@ attempt, and the receiver's user has to accept each one.
 ## Files on a data stream
 
 A file is cut into chunks of up to 8 MiB. The sender hands the chunks of a batch to
-its streams in offer order, each stream taking the next chunk as soon as it's free,
-so one big file travels over every stream at once, and small files still move
-back to back. The chunks of a file may arrive in any order.
+its streams in offer order, except that the first four files take turns (a file's own
+chunks stay in order), so up to four files move at once and one big file doesn't hold
+all the streams while the rest wait. Each stream takes the next chunk as soon as it's free. The chunks of a file may arrive in any order.
 
 | Field | Size |
 |---|---|

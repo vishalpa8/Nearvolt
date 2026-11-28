@@ -99,8 +99,8 @@ Start with a fresh install.
 |---|---|---|
 | 1 | B opens Receive. | B shows its QR code, "Waiting for a sender" and hints for scan, tap and USB. There is no list of phones to pick from. |
 | 2 | Connect over USB (row 7). | Both screens show the same 4-digit code. B accepts; A shows "Connected". |
-| 3 | On A, tap Add files and pick some. Before they finish, add more. | The first batch shows "Sending", the second "Waiting its turn", then each "Sent and verified". B lists the same as "Received and verified". Hashes match. |
-| 3a | While a file is sending, disconnect on either phone. | Both screens say Disconnected and the file row says "Cancelled · not sent" (A) or "Cancelled · not received" (B), never "Sending" or "Receiving". The line below says how many files were not sent. |
+| 3 | On A, tap Add files and pick some. Before they finish, add more. | One list of files, one row each: moving files have a bar, waiting ones say "waiting", finished ones "sent" (B: "received"), up to four moving at once. Hashes match. |
+| 3a | While a file is sending, disconnect on either phone. | Both screens say Disconnected and the unfinished rows say "Cancelled · not sent" (A) or "Cancelled · not received" (B), never a moving bar. The line below says how many files were not sent. |
 | 3b | On A, choose files on the Send screen, connect, send, disconnect, and go back to Send. | Nothing is selected any more: it says "Choose files" again. Connecting again does not resend the old files. |
 | 4 | Both with Wi-Fi on but not connected to the same network (or none). B opens Receive. | Scanning or tapping joins B's Wi-Fi Direct group with no pop-up; then as in 3. |
 | 5 | B opens Receive. On A, Send › Scan code, scan B's QR code. | No code to compare, and B is not asked: scanning is the consent. A shows "Connected" at once. |
@@ -118,10 +118,10 @@ Start with a fresh install.
 | 11c | With B's Receive prompt showing, have A cancel (Back). | The prompt closes by itself on B and says "A cancelled."; tapping nothing leaves B ready for the next phone. |
 | 11d | With B's prompt showing for A, start a second phone C connecting to B. | C is told B is connected to another phone; B's prompt for A is unchanged, and Accept connects A, not C. |
 | 11e | Run a port scanner, or open the receiver's port in a browser many times, while connected. | The transfer and Receive carry on; the log shows "N unknown connection attempts were ignored". |
-| 12a | Send three files, one large. While it moves, look at the Send screen on A and the Receive screen on B. | Both list the same files by name; the moving one has a bar and `x MB of y MB`; finished ones have a tick; waiting ones say "waiting". |
-| 12b | On A, tap the cross on the large file and confirm Skip file. | On both phones the file shows `Skipped`; the other files finish and the batch says Sent and verified. B's folder has no part of the skipped file. |
+| 12a | Send several files, one large. While they move, look at A's Send screen and B's Receive screen. | Both show one list of the same files by name; up to four moving at once each with a bar and `x MB of y MB`; finished ones have a tick; waiting ones say "waiting". |
+| 12b | On A, tap the cross on the large file and confirm Skip file. | On both phones the file shows `Cancelled · not sent` (B: `not received`); the other files finish. B's folder has no part of the cancelled file. |
 | 12c | Same, but tap the cross on B. | The same result: only that file is left out, on both phones. |
-| 12d | Send two batches (a big selection split in two, or add files twice). Tap Cancel batch on the first and confirm. | The first batch says `Cancelled · not sent` (B: `not received`); the second goes on and finishes. Do it from B as well. |
+| 12d | Send a big selection (or add files twice) and tap Cancel, top right of the list, then confirm. Do it from B as well. | Every file not through yet says `Cancelled · not sent` (B: `not received`) on both phones; files already sent stay; nothing is left half-written. |
 | 12e | Watch the notification on both phones from connecting to the end. | `Connected to X`, then `Sending to X` / `Receiving from X` with the same file and byte counts, then `Sent N files` / `Received N files` with no bar. It never stays at a percentage after the files are done. |
 
 ### Keeping the connection
@@ -141,7 +141,7 @@ Send at least 5 GB for each of these.
 
 | # | Steps | Expected |
 |---|---|---|
-| 18 | Send as much as B's storage allows (aim for 100 GB or more), mixing large videos and thousands of photos. | Every batch ends "Sent and verified". Spot-check hashes. Record the speed below. |
+| 18 | Send as much as B's storage allows (aim for 100 GB or more), mixing large videos and thousands of photos. | Every file ends sent and verified. Spot-check hashes. Record the speed below. |
 | 19 | Send a folder with nested folders and a few thousand small files. | The same folder structure appears under `Download/Nearvolt`, and the photos show up in the gallery. |
 
 | 19a | On the home screen tap the arrow, top right. | Android's share sheet opens at once with a file `Nearvolt-N.apk` (about 21 MB). Send it by Bluetooth, Nearby Share or a chat: the other phone gets an installable APK. No internet is used. |
@@ -153,7 +153,6 @@ Send at least 5 GB for each of these.
 
 | # | Steps | Expected |
 |---|---|---|
-| 19a | On the home screen tap the arrow, top right. | Android's share sheet opens at once with a file `Nearvolt-N.apk` (about 21 MB). Send it by Bluetooth, Nearby Share or a chat: the other phone gets an installable APK. No internet is used. |
 | 20 | Install the latest release, open the app and tap Check for updates. | "Nearvolt N is the latest version." It goes away by itself after a few seconds. |
 | 21 | Push a change to `main` and wait for its release. Tap Check for updates. | "Nearvolt N+1 is available. Download and install it now?" with Later and Update; nothing downloads until Update. After Update it downloads. The first time, Android opens "Install unknown apps"; turn it on and go back, and the update continues by itself. Nearvolt closes for a moment; reopened, it runs N+1. |
 | 22 | Repeat 21 on Android 12 or later. | No prompt at all this time. |

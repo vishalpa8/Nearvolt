@@ -7,7 +7,6 @@ import '../engine/messages.dart';
 import '../engine/models.dart';
 import '../theme.dart';
 import '../ui/atoms.dart';
-import '../ui/format.dart';
 import '../ui/organisms.dart';
 import '../ui/templates.dart';
 
@@ -137,21 +136,32 @@ class _ConnectionPageState extends State<ConnectionPage> {
     widget.engine.disconnect();
   }
 
-  /// Asks first, then cancels the whole batch from this phone. The other batches carry on.
-  Future<void> _cancelBatch(Batch batch) async {
-    final unfinished = batch.rows.isEmpty
-        ? batch.files
-        : batch.rows.where((r) => r.state != FileState.done && r.state != FileState.skipped).length;
+  static bool _live(Batch b) => b.state == BatchState.queued || b.state == BatchState.moving;
+
+  /// Asks first, then cancels every file that isn't through yet, in every batch still
+  /// going. Files that already arrived stay.
+  Future<void> _cancelAll() async {
+    final live = _c.batches.where(_live).toList();
+    final left = live.fold(
+      0,
+      (sum, b) =>
+          sum +
+          (b.rows.isEmpty
+              ? b.files
+              : b.rows.where((r) => r.state != FileState.done && r.state != FileState.skipped).length),
+    );
     final sure = await _confirm(
-      title: 'Cancel this batch?',
+      title: 'Cancel what is left?',
       body:
-          '${unfinished == 1 ? '1 file' : '$unfinished files'} that haven\'t finished won\'t be ${widget.sending ? 'sent' : 'received'}. '
-          'Files that already finished stay. Other batches carry on.',
+          '${left == 1 ? '1 file' : '$left files'} that haven\'t finished won\'t be ${widget.sending ? 'sent' : 'received'}. '
+          'Files that already finished stay.',
       stay: 'Keep going',
-      end: 'Cancel batch',
+      end: 'Cancel',
     );
     if (sure != true || !mounted) return;
-    widget.engine.cancelBatch(batch.id);
+    for (final batch in live) {
+      widget.engine.cancelBatch(batch.id);
+    }
   }
 
   /// Asks first, then leaves one file out. Everything else carries on.
@@ -167,7 +177,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
     if (!widget.engine.skipFile(batch.id, file)) {
       showNote(
         context,
-        'The other phone needs the latest Nearvolt to skip a single file. You can cancel the whole batch instead.',
+        'The other phone needs the latest Nearvolt to skip a single file. Cancel stops everything that is left.',
       );
     }
   }
@@ -233,14 +243,30 @@ class _ConnectionPageState extends State<ConnectionPage> {
             const SizedBox(height: Space.xxl),
             _middle(context, c),
             if (c.batches.isNotEmpty) ...[
-              const SizedBox(height: Space.xxl),
-              Text(widget.sending ? 'Sent on this connection' : 'Received on this connection', style: text.titleMedium),
+              const SizedBox(height: Space.xl),
+              Row(
+                children: [
+                  Text('Files', style: text.titleMedium),
+                  const Spacer(),
+                  // Everything not through yet; what already arrived stays.
+                  if (c.open && c.batches.any(_live))
+                    OutlinedButton(
+                      onPressed: _cancelAll,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: readableOn(AppColors.danger, AppColors.background),
+                        side: BorderSide(color: AppColors.danger.withValues(alpha: 0.6)),
+                        minimumSize: const Size(0, 38),
+                        padding: const EdgeInsets.symmetric(horizontal: Space.xl),
+                      ),
+                      child: const Text('Cancel'),
+                    ),
+                ],
+              ),
               const SizedBox(height: Space.xs),
-              BatchList(
+              FileList(
                 batches: c.batches,
                 sending: widget.sending,
-                // Nothing to cancel once the connection is over.
-                onCancelBatch: c.open ? _cancelBatch : null,
+                // Nothing to skip once the connection is over.
                 onSkipFile: c.open ? _skipFile : null,
               ),
             ],
@@ -280,30 +306,10 @@ class _ConnectionPageState extends State<ConnectionPage> {
       return CodeBadge(code: c.code!, caption: 'Check that ${c.peer} shows the same code, then accept there');
     }
     if (p != null && c.open) {
-      return Column(
-        children: [
-          ProgressRing(
-            fraction: p.fraction,
-            color: c.phase == LinkPhase.reconnecting ? AppColors.warning : AppColors.accent,
-            size: 200,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '${(p.fraction * 100).floor()}%',
-                  style: text.displaySmall?.copyWith(fontFeatures: tabularFigures),
-                ),
-                const SizedBox(height: Space.xs),
-                Text(
-                  '${formatBytes(p.doneBytes)} of ${formatBytes(p.totalBytes)}',
-                  style: text.bodySmall?.copyWith(fontFeatures: tabularFigures),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: Space.xl),
-          StatsCard(progress: p),
-        ],
+      return TransferSummary(
+        progress: p,
+        moving: c.batches.expand((b) => b.rows).where((r) => r.state == FileState.moving).length,
+        reconnecting: c.phase == LinkPhase.reconnecting,
       );
     }
     final (icon, line) = switch (c.phase) {

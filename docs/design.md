@@ -40,12 +40,12 @@ text, with nothing cut off or overflowing: `test/layout_test.dart`.
 
 ## Files and what happened to them
 
-A batch row says what became of it: **Waiting its turn**, **Sending** / **Receiving**,
-**Sent and verified** / **Received and verified**, **Couldn't be sent** with the
-reason, or **Cancelled · not sent** / **Cancelled · not received** when the connection
-ended first. When a connection ends, anything still waiting or moving becomes
-cancelled, so no row keeps saying "Sending" for a transfer that is over. The line under
-an ended connection says what was and was not finished.
+There are no batches on screen: every file is one row in one list, in the order they go.
+A row says what became of the file: a bar and `x MB of y MB` while it moves, `size · waiting`,
+`size · sent` / `size · received`, or `Cancelled · not sent` / `Cancelled · not received`.
+A batch that failed adds one red line with the reason. When a connection ends, anything
+still waiting or moving becomes cancelled, so no row keeps moving for a transfer that is
+over. The line under an ended connection says what was and was not finished.
 
 Files picked on the Send screen are used up as soon as a connection takes them, whether
 they are sent, cancelled or fail: the screen goes back to "Choose files", and they are
@@ -100,14 +100,15 @@ Golden screenshots of each one are in [app/test/goldens](../app/test/goldens).
 6. **Receive prompt.** One sheet, "Rahul's Pixel 9 wants to connect and send you
    files", with the 4-digit code when there is one, and Accept and Decline.
    Asked once per connection, and never after a scan or a tap.
-7. **Connection.** Both phones: who they're connected to and how, the batch on
-   the move as a large progress ring with percent, speed, time left and file
-   count, and every batch so far, newest first. Each batch lists its files by name:
-   the one moving shows a bar and how much has moved, finished ones a tick, waiting
-   ones their size. A big batch shows the files around the one moving, with how many
-   are done above and waiting below. Every waiting or moving file has a cross to skip
-   just that file, and every batch that hasn't finished has Cancel batch; both ask first,
-   and nothing else is affected. Either phone can do either. The notification says the
+7. **Connection.** Both phones: who they're connected to and how, one small card with
+   percent, speed, time left, a bar and "N of M files done · K moving at once", then
+   "Files" with a red outlined **Cancel** button and one row per file. Up to four files
+   move at the same time, each with its own bar; the rest wait. A tick marks a finished
+   file. A long list shows the files around the ones moving, with how many are done above
+   and waiting below. A waiting or moving file has a cross to leave out just that file;
+   it goes once the file is through. **Cancel** stops every file that isn't through yet
+   (files already sent stay). Both ask first, nothing else is affected, and either phone
+   can do either. The notification says the
    same thing on both phones (Sending to / Receiving from, files and bytes, and at the end
    Sent or Received N files). While the receiver decides it
    shows the 4-digit code to compare (after a scan it says it is waiting for the other

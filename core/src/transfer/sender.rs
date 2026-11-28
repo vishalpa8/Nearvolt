@@ -331,6 +331,34 @@ struct Job {
     manifest: Arc<Manifest>,
 }
 
+/// How many files move at the same time.
+const FILES_AT_ONCE: usize = 4;
+
+/// Puts the chunks of many files in the order they are sent: the first window files
+/// take turns, and as one runs out the next file joins. Each file's own chunks stay in order.
+fn interleave(files: Vec<(u32, Vec<(u64, u64)>)>, window: usize) -> Vec<(u32, u64, u64)> {
+    let mut waiting: VecDeque<_> = files.into_iter().map(|(f, p)| (f, VecDeque::from(p))).collect();
+    let mut open: Vec<(u32, VecDeque<(u64, u64)>)> = Vec::new();
+    let mut order = Vec::new();
+    loop {
+        while open.len() < window.max(1) {
+            match waiting.pop_front() {
+                Some(next) => open.push(next),
+                None => break,
+            }
+        }
+        if open.is_empty() {
+            return order;
+        }
+        for (file, pieces) in &mut open {
+            if let Some((offset, len)) = pieces.pop_front() {
+                order.push((*file, offset, len));
+            }
+        }
+        open.retain(|(_, pieces)| !pieces.is_empty());
+    }
+}
+
 /// Cuts start..end into chunks, as (offset, length).
 fn chunks(start: u64, end: u64) -> impl Iterator<Item = (u64, u64)> {
     let mut pos = start;
@@ -460,6 +488,7 @@ async fn session<L: Link>(
                     let (mut done_files, mut done_bytes) = (0u64, 0u64);
                     let (mut total_files, mut total_bytes) = (offer.files.len() as u64, offer.total_bytes());
                     let mut skipped_now = Vec::new();
+                    let mut to_send = Vec::new();
                     for (i, state) in have.iter().enumerate() {
                         let size = offer.files[i].size;
                         // Skipped while it was waiting, or before a reconnect: not sent, not counted.
@@ -492,9 +521,12 @@ async fn session<L: Link>(
                         } else {
                             batches.meter.expect(batch, i as u32, pieces.len() as u32);
                         }
-                        for (offset, len) in pieces {
-                            let _ = jobs.try_send(Job { batch, file: i as u32, offset, len, manifest: manifest.clone() });
-                        }
+                        to_send.push((i as u32, pieces));
+                    }
+                    // Up to a few files go at the same time, each with its own bar, instead of one
+                    // big file taking every stream while the rest wait.
+                    for (file, offset, len) in interleave(to_send, FILES_AT_ONCE) {
+                        let _ = jobs.try_send(Job { batch, file, offset, len, manifest: manifest.clone() });
                     }
                     // The receiver may not know yet about files skipped before it accepted.
                     for file in skipped_now {
@@ -829,6 +861,29 @@ mod tests {
 
     use super::*;
     use crate::transport::{Acceptor, RawStream};
+
+    /// Files take turns in a small window, and each file's own chunks stay in order.
+    #[test]
+    fn a_few_files_move_at_once_and_each_keeps_its_order() {
+        let files = vec![
+            (0, vec![(0, 8), (8, 8), (16, 8)]),
+            (1, vec![(0, 4)]),
+            (2, vec![(0, 8), (8, 8)]),
+            (3, vec![(0, 1)]),
+            (4, vec![(0, 2)]),
+        ];
+        let order = interleave(files, 2);
+        // Files 0 and 1 first; 1 runs out after one chunk and 2 takes its place.
+        assert_eq!(
+            order,
+            vec![(0, 0, 8), (1, 0, 4), (0, 8, 8), (2, 0, 8), (0, 16, 8), (2, 8, 8), (3, 0, 1), (4, 0, 2)]
+        );
+        for file in 0..5 {
+            let offsets: Vec<u64> = order.iter().filter(|c| c.0 == file).map(|c| c.1).collect();
+            assert!(offsets.windows(2).all(|w| w[0] < w[1]), "file {file} out of order");
+        }
+        assert_eq!(interleave(Vec::new(), 4), Vec::new());
+    }
 
     /// Cancelling while the connection is still being made takes effect at once, not
     /// after the handshake times out.

@@ -9,32 +9,67 @@ import '../engine/models.dart';
 import '../theme.dart';
 import 'atoms.dart';
 import 'format.dart';
-import 'molecules.dart';
 
-/// Speed, time left and file count for the batch on the move.
-class StatsCard extends StatelessWidget {
-  const StatsCard({super.key, required this.progress});
+/// How far the transfer is, in one small card: percent, speed and time left on a single
+/// bar, and how many files are through and how many are moving right now.
+class TransferSummary extends StatelessWidget {
+  const TransferSummary({super.key, required this.progress, this.moving = 0, this.reconnecting = false});
 
-  final Progress? progress;
+  final Progress progress;
+
+  /// Files moving at this moment.
+  final int moving;
+  final bool reconnecting;
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     final p = progress;
-    final speed = p == null || p.bytesPerSecond <= 0 ? '—' : formatSpeed(p.bytesPerSecond);
-    final left = p?.timeLeft;
-    final files = p == null ? '—' : '${formatCount(p.doneFiles)} / ${formatCount(p.totalFiles)}';
+    final left = p.timeLeft;
+    final pace = [
+      if (p.bytesPerSecond > 0) formatSpeed(p.bytesPerSecond),
+      if (left != null) '${formatDuration(left)} left',
+    ].join(' · ');
+    final files = [
+      '${formatCount(p.doneFiles)} of ${formatCount(p.totalFiles)} files done',
+      if (moving > 0) '$moving moving at once',
+    ].join(' · ');
     return Panel(
-      padding: const EdgeInsets.symmetric(vertical: Space.l),
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            StatCell(label: 'Speed', value: speed),
-            const VerticalDivider(),
-            StatCell(label: 'Time left', value: left == null ? '—' : formatDuration(left)),
-            const VerticalDivider(),
-            StatCell(label: 'Files', value: files),
-          ],
-        ),
+      padding: const EdgeInsets.all(Space.l),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${(p.fraction * 100).floor()}%',
+                style: text.headlineMedium?.copyWith(fontFeatures: tabularFigures),
+              ),
+              const SizedBox(width: Space.m),
+              Expanded(
+                child: Text(
+                  pace,
+                  textAlign: TextAlign.end,
+                  style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.s),
+          LinearProgressIndicator(
+            value: p.fraction,
+            minHeight: 8,
+            color: reconnecting ? AppColors.warning : AppColors.accent,
+            backgroundColor: AppColors.accentSoft,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          const SizedBox(height: Space.s),
+          Text(
+            '$files · ${formatBytes(p.doneBytes)} of ${formatBytes(p.totalBytes)}',
+            style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
+          ),
+        ],
       ),
     );
   }
@@ -308,217 +343,194 @@ Future<PickKind?> showPickMenu(BuildContext context) => showModalBottomSheet<Pic
   ),
 );
 
-/// Every batch on a connection, newest first. Each lists its files by name, with a bar
-/// for the one moving, and lets the user cancel the whole batch or skip a single file.
-class BatchList extends StatelessWidget {
-  const BatchList({super.key, required this.batches, required this.sending, this.onCancelBatch, this.onSkipFile});
+/// Everything being sent or received on a connection as one list of files, one row
+/// each, in the order they go. A cross on a file that is moving or waiting skips just
+/// that file; it goes once the file is through.
+class FileList extends StatelessWidget {
+  const FileList({super.key, required this.batches, required this.sending, this.onSkipFile});
 
   final List<Batch> batches;
 
-  /// The sender says "Sent"; the receiver says "Received".
+  /// The sender says "sent"; the receiver says "received".
   final bool sending;
 
-  /// Null once the connection is over, so nothing offers to cancel.
-  final void Function(Batch batch)? onCancelBatch;
+  /// Null once the connection is over, so nothing offers to skip.
   final void Function(Batch batch, int file)? onSkipFile;
 
+  /// Rows shown before a long list is cut down to what is happening now.
+  static const shown = 40;
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final batch in batches.reversed)
-          _BatchCard(
-            key: ValueKey('batch-${batch.id}'),
-            batch: batch,
-            sending: sending,
-            onCancel: onCancelBatch == null ? null : () => onCancelBatch!(batch),
-            onSkip: onSkipFile == null ? null : (file) => onSkipFile!(batch, file),
-          ),
+    final entries = [
+      for (final batch in batches) ...[
+        if (batch.rows.isEmpty) _Entry(batch, -1) else for (var i = 0; i < batch.rows.length; i++) _Entry(batch, i),
+        if (batch.state == BatchState.failed) _Entry(batch, -2),
       ],
-    );
-  }
-}
-
-/// Rows shown for one batch before the list is cut down to what's happening now.
-const _rowsShown = 40;
-
-class _BatchCard extends StatelessWidget {
-  const _BatchCard({super.key, required this.batch, required this.sending, this.onCancel, this.onSkip});
-
-  final Batch batch;
-  final bool sending;
-  final VoidCallback? onCancel;
-  final void Function(int file)? onSkip;
-
-  bool get _live => batch.state == BatchState.queued || batch.state == BatchState.moving;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final rows = batch.rows;
-    // Finished batches of many files collapse to their summary line.
-    final showRows = rows.isNotEmpty && (_live || rows.length <= _rowsShown);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: Space.s),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              _BatchIcon(state: batch.state),
-              const SizedBox(width: Space.m),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${filesLabel(batch.files)} · ${formatBytes(batch.bytes)}', style: text.bodyLarge),
-                    Text(
-                      switch (batch.state) {
-                        BatchState.queued => 'Waiting its turn',
-                        BatchState.moving => sending ? 'Sending' : 'Receiving',
-                        BatchState.done => sending ? 'Sent and verified' : 'Received and verified',
-                        BatchState.failed => batch.error ?? "Couldn't be sent",
-                        BatchState.cancelled => sending ? 'Cancelled · not sent' : 'Cancelled · not received',
-                      },
-                      style: text.bodySmall?.copyWith(
-                        color: batch.state == BatchState.failed
-                            ? readableOn(AppColors.danger, AppColors.background)
-                            : null,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (_live && onCancel != null) TextButton(onPressed: onCancel, child: const Text('Cancel batch')),
-            ],
-          ),
-          if (showRows) ...[const SizedBox(height: Space.xs), ..._fileRows(context, rows)],
-        ],
-      ),
-    );
-  }
-
-  /// All rows of a small batch; of a big one, the files around the one moving, with
-  /// how many are done above and waiting below.
-  List<Widget> _fileRows(BuildContext context, List<BatchFile> rows) {
+    ];
     var from = 0;
-    var to = rows.length;
-    if (rows.length > _rowsShown) {
-      final firstOpen = rows.indexWhere((r) => r.state != FileState.done && r.state != FileState.skipped);
-      from = firstOpen < 0 ? 0 : firstOpen;
-      to = (from + _rowsShown).clamp(0, rows.length);
+    var to = entries.length;
+    if (entries.length > shown) {
+      from = entries.indexWhere((e) => !e.finished);
+      if (from < 0) from = entries.length - shown;
+      to = (from + shown).clamp(0, entries.length);
     }
     final text = Theme.of(context).textTheme;
     Widget note(String label) => Padding(
-      padding: const EdgeInsets.only(left: 44 + Space.m, top: Space.xs, bottom: Space.xs),
+      padding: const EdgeInsets.only(left: 36, top: Space.xs, bottom: Space.xs),
       child: Text(label, style: text.bodySmall?.copyWith(color: AppColors.textSecondary)),
     );
-    final listed = rows.length;
-    return [
-      if (from > 0) note(from == 1 ? '1 file already done' : '$from files already done'),
-      for (var i = from; i < to; i++)
-        FileTile(
-          key: ValueKey('file-${batch.id}-$i'),
-          row: rows[i],
-          sending: sending,
-          batchLive: _live,
-          onSkip: onSkip == null ? null : () => onSkip!(i),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (from > 0) note(from == 1 ? '1 file already done' : '$from files already done'),
+        for (var k = from; k < to; k++) _tile(entries[k], text),
+        if (to < entries.length)
+          note(entries.length - to == 1 ? '1 more waiting' : '${entries.length - to} more waiting'),
+      ],
+    );
+  }
+
+  Widget _tile(_Entry e, TextTheme text) {
+    final batch = e.batch;
+    if (e.index == -2) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: Space.xs),
+        child: Row(
+          children: [
+            const Icon(Icons.error_outline_rounded, size: 20, color: AppColors.danger),
+            const SizedBox(width: Space.m),
+            Expanded(
+              child: Text(
+                batch.error ?? (sending ? "Couldn't be sent" : "Couldn't be received"),
+                style: text.bodySmall?.copyWith(color: readableOn(AppColors.danger, AppColors.background)),
+              ),
+            ),
+          ],
         ),
-      if (to < listed) note(listed - to == 1 ? '1 more waiting' : '${listed - to} more waiting'),
-      if (batch.files > listed) note('and ${batch.files - listed} more that aren\'t listed here'),
-    ];
+      );
+    }
+    if (e.index == -1) {
+      // A batch the receiver can't list file by file: one row for all of it.
+      final row = BatchFile(
+        name: filesLabel(batch.files),
+        size: batch.bytes,
+        state: switch (batch.state) {
+          BatchState.done => FileState.done,
+          BatchState.moving => FileState.moving,
+          _ => FileState.queued,
+        },
+      );
+      return FileTile(row: row, sending: sending, batchState: batch.state);
+    }
+    return FileTile(
+      key: ValueKey('file-${batch.id}-${e.index}'),
+      row: batch.rows[e.index],
+      sending: sending,
+      batchState: batch.state,
+      onSkip: onSkipFile == null ? null : () => onSkipFile!(batch, e.index),
+    );
   }
 }
 
-/// One file of a batch: its name, how far it is, and a button to skip it.
+/// One row of the list: a file of a batch, a batch that can't be listed, or (index -2) why
+/// a batch failed.
+class _Entry {
+  const _Entry(this.batch, this.index);
+
+  final Batch batch;
+  final int index;
+
+  /// Nothing more will happen to it.
+  bool get finished {
+    if (index < 0) return batch.state != BatchState.queued && batch.state != BatchState.moving;
+    final row = batch.rows[index];
+    final live = batch.state == BatchState.queued || batch.state == BatchState.moving;
+    return !live || row.state == FileState.done || row.state == FileState.skipped;
+  }
+}
+
+/// One file: its name, how far it is, and a cross to skip it while it is moving or waiting.
+/// The cross goes once the file is through, or when the batch it belongs to is over.
 class FileTile extends StatelessWidget {
-  const FileTile({super.key, required this.row, required this.sending, required this.batchLive, this.onSkip});
+  const FileTile({super.key, required this.row, required this.sending, required this.batchState, this.onSkip});
 
   final BatchFile row;
   final bool sending;
-  final bool batchLive;
+  final BatchState batchState;
   final VoidCallback? onSkip;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final skippable = batchLive && onSkip != null && (row.state == FileState.queued || row.state == FileState.moving);
-    final (icon, color) = switch (row.state) {
+    final live = batchState == BatchState.queued || batchState == BatchState.moving;
+    // A batch that ended leaves nothing moving: what hadn't finished is just not sent.
+    final state = !live && row.state == FileState.moving ? FileState.queued : row.state;
+    final skippable = live && onSkip != null && (state == FileState.queued || state == FileState.moving);
+    final (icon, color) = switch (state) {
       FileState.done => (Icons.check_circle_rounded, AppColors.success),
       FileState.moving => (Icons.sync_rounded, AppColors.accent),
       FileState.skipped => (Icons.block_rounded, AppColors.warning),
-      FileState.queued => (batchLive ? Icons.schedule_rounded : Icons.block_rounded, AppColors.textSecondary),
+      FileState.queued => (live ? Icons.schedule_rounded : Icons.block_rounded, AppColors.textSecondary),
     };
-    final detail = switch (row.state) {
-      FileState.done => formatBytes(row.size),
+    final not = sending ? 'not sent' : 'not received';
+    final detail = switch (state) {
+      FileState.done => '${formatBytes(row.size)} · ${sending ? 'sent' : 'received'}',
       FileState.moving => '${formatBytes(row.bytes)} of ${formatBytes(row.size)}',
-      FileState.skipped => 'Skipped · ${sending ? 'not sent' : 'not received'}',
-      FileState.queued =>
-        batchLive
-            ? '${formatBytes(row.size)} · waiting'
-            : '${formatBytes(row.size)} · not ${sending ? 'sent' : 'received'}',
+      FileState.skipped => 'Cancelled · $not',
+      FileState.queued when live => '${formatBytes(row.size)} · waiting',
+      FileState.queued when batchState == BatchState.cancelled => 'Cancelled · $not',
+      FileState.queued => '${formatBytes(row.size)} · $not',
     };
     return Semantics(
       label: '${row.name}, $detail',
       child: Padding(
-        padding: const EdgeInsets.only(left: 44 + Space.m - 22, top: 2, bottom: 2),
+        padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: color),
+            Icon(icon, size: 24, color: color),
             const SizedBox(width: Space.m),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(row.name.split('/').last, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyMedium),
+                  Text(
+                    row.name.split('/').last,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+                  ),
                   const SizedBox(height: 2),
-                  if (row.state == FileState.moving)
+                  if (state == FileState.moving) ...[
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
+                      borderRadius: BorderRadius.circular(3),
                       child: LinearProgressIndicator(
                         value: row.fraction,
-                        minHeight: 4,
+                        minHeight: 5,
                         color: AppColors.accent,
                         backgroundColor: AppColors.accentSoft,
                       ),
                     ),
+                    const SizedBox(height: 4),
+                  ],
                   Text(detail, style: text.bodySmall?.copyWith(color: AppColors.textSecondary)),
                 ],
               ),
             ),
-            if (skippable)
-              IconButton(
-                onPressed: onSkip,
-                tooltip: 'Skip ${row.name.split('/').last}',
-                icon: const Icon(Icons.close_rounded, size: 20, color: AppColors.textSecondary),
-              ),
+            // The cross takes room only while it is shown, so the rows don't shift when it goes.
+            SizedBox(
+              width: 40,
+              child: skippable
+                  ? IconButton(
+                      onPressed: onSkip,
+                      tooltip: 'Skip ${row.name.split('/').last}',
+                      icon: const Icon(Icons.close_rounded, size: 22, color: AppColors.textSecondary),
+                    )
+                  : null,
+            ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _BatchIcon extends StatelessWidget {
-  const _BatchIcon({required this.state});
-
-  final BatchState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final (icon, color, background) = switch (state) {
-      BatchState.queued => (Icons.schedule_rounded, AppColors.textSecondary, AppColors.surfaceMuted),
-      BatchState.moving => (Icons.swap_vert_rounded, AppColors.accent, AppColors.accentSoft),
-      BatchState.done => (Icons.check_rounded, AppColors.success, AppColors.success.withValues(alpha: 0.1)),
-      BatchState.failed => (Icons.close_rounded, AppColors.danger, AppColors.danger.withValues(alpha: 0.1)),
-      BatchState.cancelled => (Icons.block_rounded, AppColors.warning, AppColors.warning.withValues(alpha: 0.12)),
-    };
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(Radii.button)),
-      child: Icon(icon, color: color, size: 22),
     );
   }
 }
