@@ -153,6 +153,7 @@ Send at least 5 GB for each of these.
 
 | # | Steps | Expected |
 |---|---|---|
+| 19b | Connect both phones to your router, then open Send (and Receive on the other). | A tip says to disconnect from the Wi-Fi network on both phones for the fastest transfer, with an Open Wi-Fi button. Disconnect from the network (Wi-Fi stays on): within a few seconds the tip disappears. Send also lists the usual speed of Tap, Scan and USB. |
 | 20 | Install the latest release, open the app and tap Check for updates. | "Nearvolt N is the latest version." It goes away by itself after a few seconds. |
 | 21 | Push a change to `main` and wait for its release. Tap Check for updates. | "Nearvolt N+1 is available. Download and install it now?" with Later and Update; nothing downloads until Update. After Update it downloads. The first time, Android opens "Install unknown apps"; turn it on and go back, and the update continues by itself. Nearvolt closes for a moment; reopened, it runs N+1. |
 | 22 | Repeat 21 on Android 12 or later. | No prompt at all this time. |

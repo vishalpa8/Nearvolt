@@ -85,7 +85,10 @@ Golden screenshots of each one are in [app/test/goldens](../app/test/goldens).
    Nothing looks for other phones until a way to connect is chosen.
 2. **Send.** An optional "Choose files" step, then "How do you want to connect?"
    with three choices: Tap phones (only on phones with NFC), Scan code and
-   USB cable. Only the chosen one runs. Files chosen first are sent
+   USB cable, each saying how fast it usually is (tap and scan 40 to 60 MB/s over Wi-Fi Direct,
+   the cable about 35 MB/s). While the phone is on a Wi-Fi network a tip says that, for the
+   fastest transfer, it should disconnect from the network on both phones, with a button to the Wi-Fi
+   settings; it goes once the phone has left the network. Only the chosen one runs. Files chosen first are sent
    the moment the connection is set up, so choosing files and then tapping is
    enough; with none chosen, files are added after connecting.
 3. **Tap phones, USB cable.** One picture and one instruction; the connection

@@ -71,6 +71,53 @@ void main() {
     expect(find.textContaining('link'), findsNothing);
   });
 
+  group('the speed tip', () {
+    const tip =
+        'For the fastest transfer, disconnect from the Wi-Fi network on both phones. '
+        'Keep Wi-Fi itself on: the direct link then gets the whole radio.';
+
+    testWidgets('shows only while this phone is on a Wi-Fi network, on Send and on Receive', (tester) async {
+      await open(tester);
+      await go(tester, 'Send');
+      expect(find.text(tip), findsNothing, reason: 'not on a network, nothing to say');
+
+      engine.onNetwork = true;
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump();
+      expect(find.text(tip), findsOneWidget);
+
+      engine.onNetwork = false;
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump();
+      expect(find.text(tip), findsNothing, reason: 'it goes once the phone has left the network');
+    });
+
+    testWidgets('has a button to the Wi-Fi settings', (tester) async {
+      engine.onNetwork = true;
+      await open(tester);
+      await go(tester, 'Send');
+      await tester.pump(const Duration(seconds: 1));
+      await go(tester, 'Open Wi-Fi');
+      expect(engine.fixed, [Need.wifi]);
+    });
+
+    testWidgets('Receive shows it too', (tester) async {
+      engine.onNetwork = true;
+      await open(tester);
+      await go(tester, 'Receive');
+      engine.receiving!.add(const Connection(ticket: 'NV1ABC'));
+      await tester.pumpAndSettle();
+      expect(find.text(tip), findsOneWidget);
+    });
+
+    testWidgets('each way to connect says how fast it usually is', (tester) async {
+      await open(tester);
+      await go(tester, 'Send');
+      expect(find.textContaining('Usually 40 to 60 MB/s'), findsNWidgets(2), reason: 'tap and scan');
+      expect(find.textContaining('about 35 MB/s'), findsOneWidget, reason: 'the cable');
+    });
+  });
+
   testWidgets('checks for updates only when asked', (tester) async {
     await open(tester);
     expect(engine.updateChecks, 0);

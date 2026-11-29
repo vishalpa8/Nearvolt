@@ -172,6 +172,7 @@ class _ReceivePageState extends State<ReceivePage> with NeedsMixin {
       ),
     ],
     const SizedBox(height: Space.xl),
+    RouterTip(engine: widget.engine),
     Panel(
       padding: const EdgeInsets.all(Space.l),
       child: SizedBox.square(

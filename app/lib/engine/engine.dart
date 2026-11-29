@@ -13,6 +13,9 @@ abstract interface class TransferEngine {
   /// What `purpose` is missing right now.
   Future<List<Need>> needs(Purpose purpose);
 
+  /// This phone is on a Wi-Fi network, which can slow a direct transfer down.
+  Future<bool> onWifiNetwork();
+
   /// Shows Android's prompt or settings page for `need`; then call [needs].
   Future<void> fix(Need need);
 

@@ -62,6 +62,9 @@ class NativeEngine implements TransferEngine, NearvoltEvents {
   }
 
   @override
+  Future<bool> onWifiNetwork() => _platform.onWifiNetwork();
+
+  @override
   Future<void> fix(Need need) => _platform.fix(switch (need) {
     Need.permission => Requirement.permissions,
     Need.permissionInSettings => Requirement.appSettings,

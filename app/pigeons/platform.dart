@@ -145,6 +145,10 @@ abstract class NearvoltPlatform {
 
   Readiness readiness();
 
+  /// This phone is connected to a Wi-Fi network (a router, a hotspot). A Wi-Fi Direct link
+  /// then shares the one radio with it, which can slow a transfer down.
+  bool onWifiNetwork();
+
   /// Shows Android's prompt or settings page for `requirement` and returns once
   /// the user is back.
   @async

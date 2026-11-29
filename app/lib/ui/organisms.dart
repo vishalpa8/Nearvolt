@@ -530,6 +530,83 @@ class FileTile extends StatelessWidget {
   }
 }
 
+/// A phone on a Wi-Fi network shares its one radio with a direct link, which can slow a
+/// transfer. Shown only while it is on one (and checked again every few seconds), with a
+/// button to the Wi-Fi settings, so the person can disconnect from the network.
+class RouterTip extends StatefulWidget {
+  const RouterTip({super.key, required this.engine});
+
+  final TransferEngine engine;
+
+  @override
+  State<RouterTip> createState() => _RouterTipState();
+}
+
+class _RouterTipState extends State<RouterTip> {
+  var _onNetwork = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _look();
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) => _look());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _look() async {
+    final now = await widget.engine.onWifiNetwork();
+    if (mounted && now != _onNetwork) setState(() => _onNetwork = now);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_onNetwork) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.l),
+      child: Panel(
+        padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.s, Space.xs),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(Icons.speed_rounded, size: 20, color: AppColors.warning),
+                ),
+                const SizedBox(width: Space.s),
+                Expanded(
+                  child: Text(
+                    'For the fastest transfer, disconnect from the Wi-Fi network on both phones. '
+                    'Keep Wi-Fi itself on: the direct link then gets the whole radio.',
+                    style: text.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => widget.engine.fix(Need.wifi),
+                style: TextButton.styleFrom(visualDensity: VisualDensity.compact, minimumSize: const Size(0, 36)),
+                child: const Text('Open Wi-Fi'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// "Connected to (phone) by USB cable": the two things to do with it, right on the home screen.
 class CableCard extends StatelessWidget {
   const CableCard({super.key, required this.name, required this.onSend, required this.onReceive});

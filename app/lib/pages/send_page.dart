@@ -154,6 +154,7 @@ class _SendPageState extends State<SendPage> {
               ),
             ),
           const SizedBox(height: Space.xl),
+          RouterTip(engine: engine),
           Text('How do you want to connect?', style: text.titleMedium),
           const SizedBox(height: Space.xs),
           Text(
@@ -165,19 +166,19 @@ class _SendPageState extends State<SendPage> {
             ChoiceTile(
               icon: Icons.nfc_rounded,
               title: 'Tap phones',
-              detail: 'Hold the backs together. Connects at once, nothing to approve.',
+              detail: 'Hold the backs together. Connects at once. Usually 40 to 60 MB/s.',
               onTap: () => _open(context, _TapPage(engine: engine, files: _unsent)),
             ),
           ChoiceTile(
             icon: Icons.qr_code_scanner_rounded,
             title: 'Scan code',
-            detail: "Point the camera at the code on the other phone's screen. Connects at once.",
+            detail: "Point the camera at the code on the other phone's screen. Usually 40 to 60 MB/s.",
             onTap: () => _scan(context),
           ),
           ChoiceTile(
             icon: Icons.usb_rounded,
             title: 'USB cable',
-            detail: 'Plug the phones into each other. No Wi-Fi needed.',
+            detail: 'Plug the phones into each other. Steady, about 35 MB/s. No Wi-Fi needed.',
             onTap: () => _open(context, _UsbPage(engine: engine, files: _unsent)),
           ),
         ],

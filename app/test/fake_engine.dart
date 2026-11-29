@@ -57,6 +57,12 @@ class FakeEngine implements TransferEngine {
   @override
   Future<List<Need>> needs(Purpose purpose) async => missing;
 
+  /// Whether this phone is on a Wi-Fi network, as the speed tip asks.
+  bool onNetwork = false;
+
+  @override
+  Future<bool> onWifiNetwork() async => onNetwork;
+
   @override
   Future<void> fix(Need need) async => fixed.add(need);
 

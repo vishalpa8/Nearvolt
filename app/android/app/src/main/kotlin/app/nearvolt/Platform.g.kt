@@ -769,6 +769,11 @@ interface NearvoltPlatform {
   suspend fun linkReport(): String
   fun readiness(): Readiness
   /**
+   * This phone is connected to a Wi-Fi network (a router, a hotspot). A Wi-Fi Direct link
+   * then shares the one radio with it, which can slow a transfer down.
+   */
+  fun onWifiNetwork(): Boolean
+  /**
    * Shows Android's prompt or settings page for `requirement` and returns once
    * the user is back.
    */
@@ -884,6 +889,21 @@ interface NearvoltPlatform {
           channel.setMessageHandler { _, reply ->
             val wrapped: List<Any?> = try {
               listOf(api.readiness())
+            } catch (exception: Throwable) {
+              PlatformPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.nearvolt.NearvoltPlatform.onWifiNetwork$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.onWifiNetwork())
             } catch (exception: Throwable) {
               PlatformPigeonUtils.wrapError(exception)
             }

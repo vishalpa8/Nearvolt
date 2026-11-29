@@ -135,6 +135,9 @@ class PlatformHost(private val activity: MainActivity, private val events: Nearv
             "battery saver ${if (power?.isPowerSaveMode == true) "on" else "off"}, $heat"
     }
 
+    @Suppress("DEPRECATION") // The current WifiInfo otherwise needs a network callback registered in advance.
+    override fun onWifiNetwork(): Boolean = wifi.isWifiEnabled && (wifi.connectionInfo?.frequency ?: -1) > 0
+
     override fun readiness(): Readiness {
         val missing = permissionsFor("nearby").filterNot(::granted)
         return Readiness(

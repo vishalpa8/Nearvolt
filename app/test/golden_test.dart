@@ -98,6 +98,14 @@ void main() {
     await shoot('send');
   });
 
+  testWidgets('send with the speed tip', (tester) async {
+    engine.onNetwork = true;
+    await phone(tester, NearvoltApp(engine: engine, profile: profile));
+    await go(tester, 'Send');
+    await tester.pump(const Duration(seconds: 1));
+    await shoot('send_tip');
+  });
+
   testWidgets('tap', (tester) async {
     await phone(tester, NearvoltApp(engine: engine, profile: profile));
     await go(tester, 'Send');
