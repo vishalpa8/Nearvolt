@@ -29,6 +29,7 @@ class FakeEngine implements TransferEngine {
   int? answeredId;
   int disconnects = 0;
   int receiveSessions = 0;
+  int cableSessions = 0;
   int scans = 0;
   int updateChecks = 0;
   String? update;
@@ -69,8 +70,23 @@ class FakeEngine implements TransferEngine {
   @override
   Stream<String> taps() => tapped.stream;
 
+  /// The phone linked over the cable, as the screens ask for it.
+  Peer? cableNow;
+
+  @override
+  Peer? get cable => cableNow;
+
   @override
   Stream<Peer?> usbPeer() => usb.stream;
+
+  final seen = StreamController<String?>.broadcast();
+  final prompting = <bool>[];
+
+  @override
+  Stream<String?> cableSeen() => seen.stream;
+
+  @override
+  Future<void> useCable(bool on) async => prompting.add(on);
 
   @override
   Peer deviceFor(String ticket) => ticket == rahul.ticket
@@ -123,8 +139,9 @@ class FakeEngine implements TransferEngine {
   bool taken(Selection what) => queued.contains(what);
 
   @override
-  Stream<Connection> receive() {
+  Stream<Connection> receive({bool cable = false}) {
     receiveSessions++;
+    if (cable) cableSessions++;
     // Cancelling resolves in the test's zone, like the real engine's async* stream.
     return (receiving = StreamController(onCancel: () async {})).stream;
   }

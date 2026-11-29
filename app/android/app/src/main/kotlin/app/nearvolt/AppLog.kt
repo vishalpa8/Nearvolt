@@ -85,12 +85,25 @@ object AppLog {
         if (tag == "crash") append(tag, clean, stamp) else writer.execute { append(tag, clean, stamp) }
     }
 
+    /** Names this install tried and could not write, so the log moves on to the next one. */
+    private val unwritable = mutableSetOf<String>()
+    private var directory: File? = null
+
     @Synchronized
     private fun append(tag: String, message: String, stamp: Date) {
         val log = file ?: return
-        runCatching {
-            log.appendText("${time.format(stamp)} [$tag] $message\n")
+        val line = "${time.format(stamp)} [$tag] $message\n"
+        val written = runCatching {
+            log.appendText(line)
             if (log.length() > MAX_BYTES) trim(log)
+        }
+        if (written.isFailure) {
+            // Writable on paper but refused in fact, as after the app's data was cleared: Android ties
+            // a file in Downloads to the install that made it. Carry on in the next file instead of
+            // silently losing every line from here on.
+            unwritable += log.name
+            file = directory?.let { runCatching { open(it) }.getOrNull() }
+            file?.let { runCatching { it.appendText("${time.format(stamp)} [log] continuing in ${it.name}, ${log.name} can't be written\n$line") } }
         }
     }
 
@@ -107,13 +120,17 @@ object AppLog {
         dir.mkdirs()
         dir.listFiles { f -> f.name.startsWith("nearvolt-log") && f.name.endsWith(".txt") }
             ?.forEach { if (it.canWrite()) it.delete() }
+        directory = dir
         val log = generateSequence(1) { it + 1 }
             .map { File(dir, if (it == 1) "nearvolt.log" else "nearvolt-$it.log") }
-            .first { !it.exists() || it.canWrite() }
+            .first { it.name !in unwritable && usable(it) }
         // A day's slack, so the log isn't rewritten at every start once it's a week old.
         if (log.exists() && (log.length() > MAX_BYTES || (oldest(log) ?: "") < cutoff(KEEP_FOR + DAY))) trim(log)
         return log
     }
+
+    /** Opening for appending is the real test: canWrite says yes to files Android won't let this install touch. */
+    private fun usable(file: File): Boolean = runCatching { java.io.FileOutputStream(file, true).use { } }.isSuccess
 
     private fun cutoff(age: Long = KEEP_FOR): String = time.format(Date(System.currentTimeMillis() - age))
 

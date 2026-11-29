@@ -14,8 +14,8 @@ enum Purpose {
   /// Scanning the receiver's QR code.
   scan,
 
-  /// A USB cable.
-  usb,
+  /// A USB cable that is already connected: nothing else is needed.
+  cable,
 
   /// Receiving.
   receive;

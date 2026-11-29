@@ -607,13 +607,14 @@ class _RouterTipState extends State<RouterTip> {
   }
 }
 
-/// "Connected to (phone) by USB cable": the two things to do with it, right on the home screen.
+/// A phone on the USB cable: linked ("Connected to ...") or only seen. One button to the USB
+/// screen, where anything Android needs to ask is asked.
 class CableCard extends StatelessWidget {
-  const CableCard({super.key, required this.name, required this.onSend, required this.onReceive});
+  const CableCard({super.key, required this.name, required this.linked, required this.onOpen});
 
   final String name;
-  final VoidCallback onSend;
-  final VoidCallback onReceive;
+  final bool linked;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -633,7 +634,9 @@ class CableCard extends StatelessWidget {
               const SizedBox(width: Space.s),
               Expanded(
                 child: Text(
-                  'Connected to $name by USB cable. Send files, or open Receive to get them.',
+                  linked
+                      ? 'Connected to $name by USB cable.'
+                      : '$name is on the USB cable. Open the USB screen to connect.',
                   style: text.bodyMedium,
                 ),
               ),
@@ -641,24 +644,14 @@ class CableCard extends StatelessWidget {
           ),
           Align(
             alignment: Alignment.centerRight,
-            child: Wrap(
-              spacing: Space.xs,
-              children: [
-                TextButton(
-                  onPressed: onReceive,
-                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact, minimumSize: const Size(0, 36)),
-                  child: const Text('Receive'),
-                ),
-                FilledButton(
-                  onPressed: onSend,
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    minimumSize: const Size(0, 36),
-                    padding: const EdgeInsets.symmetric(horizontal: Space.l),
-                  ),
-                  child: const Text('Send files'),
-                ),
-              ],
+            child: FilledButton(
+              onPressed: onOpen,
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: Space.l),
+              ),
+              child: Text(linked ? 'Open' : 'Connect'),
             ),
           ),
         ],

@@ -230,8 +230,12 @@ enum class PlatformEventKind(val raw: Int) {
    */
   USB_CONNECTED(1),
   USB_DISCONNECTED(2),
+  /** A phone is on the USB cable (`name` if known), before any link: nothing was asked. */
+  USB_SEEN(3),
+  /** No phone is on the USB cable any more. */
+  USB_GONE(4),
   /** Update download progress, 0 to 1. */
-  UPDATE_PROGRESS(3);
+  UPDATE_PROGRESS(5);
 
   companion object {
     private val pigeonValues = values()
@@ -802,10 +806,17 @@ interface NearvoltPlatform {
   fun startTapReading()
   fun stopTapReading()
   /**
-   * Starts noticing USB cables to other phones, reported as `usbConnected` and
-   * `usbDisconnected` events.
+   * Starts noticing USB cables to other phones: `usbSeen` when a phone is on the cable,
+   * `usbConnected` once the link is up, `usbDisconnected` and `usbGone` after. Nothing is
+   * asked of the user while only watching.
    */
   fun watchUsb()
+  /**
+   * While on, a phone found on the cable is asked about (Android's permission) and switched
+   * to accessory mode. Turned on only by the USB screen, so the questions come where the
+   * person is expecting them, and off again when it closes.
+   */
+  fun setUsbPrompting(on: Boolean)
   suspend fun joinWifi(group: WifiGroup): String?
   fun leaveWifi()
   /**
@@ -1112,6 +1123,24 @@ interface NearvoltPlatform {
           channel.setMessageHandler { _, reply ->
             val wrapped: List<Any?> = try {
               api.watchUsb()
+              listOf(null)
+            } catch (exception: Throwable) {
+              PlatformPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.nearvolt.NearvoltPlatform.setUsbPrompting$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val onArg = args[0] as Boolean
+            val wrapped: List<Any?> = try {
+              api.setUsbPrompting(onArg)
               listOf(null)
             } catch (exception: Throwable) {
               PlatformPigeonUtils.wrapError(exception)

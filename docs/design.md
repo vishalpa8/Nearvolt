@@ -91,8 +91,15 @@ Golden screenshots of each one are in [app/test/goldens](../app/test/goldens).
    settings; it goes once the phone has left the network. Only the chosen one runs. Files chosen first are sent
    the moment the connection is set up, so choosing files and then tapping is
    enough; with none chosen, files are added after connecting.
-3. **Tap phones, USB cable.** One picture and one instruction; the connection
-   opens by itself when the phones touch or the cable answers.
+3. **Tap phones.** One picture and one instruction; the connection opens by itself
+   when the phones touch.
+3a. **USB cable.** One screen for the cable, with no code, NFC, Wi-Fi or permission
+   needed. Plugging in only makes the home screen say a phone is on the cable (nothing is
+   asked there). Android's questions about the other phone come only on this screen, once per
+   phone and plug-in (Android forgets a USB permission when the cable is unplugged, unless the
+   person ticks its "always" box). It first says it is looking, then "Connected to <phone>"
+   and waits for files, with a Send files button; either phone can send, and the receiver is
+   asked once to accept. Unplugging a working cable closes it with a note.
 4. **What a method needs.** Anything it uses (a permission, NFC, Wi-Fi, Location)
    must be on first: until it is, the page doesn't open. A "Turn these on to
    continue" screen lists what's off, each with its own button, and nothing

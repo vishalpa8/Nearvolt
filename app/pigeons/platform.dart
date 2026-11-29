@@ -115,6 +115,12 @@ enum PlatformEventKind {
   usbConnected,
   usbDisconnected,
 
+  /// A phone is on the USB cable (`name` if known), before any link: nothing was asked.
+  usbSeen,
+
+  /// No phone is on the USB cable any more.
+  usbGone,
+
   /// Update download progress, 0 to 1.
   updateProgress,
 }
@@ -187,9 +193,15 @@ abstract class NearvoltPlatform {
 
   void stopTapReading();
 
-  /// Starts noticing USB cables to other phones, reported as `usbConnected` and
-  /// `usbDisconnected` events.
+  /// Starts noticing USB cables to other phones: `usbSeen` when a phone is on the cable,
+  /// `usbConnected` once the link is up, `usbDisconnected` and `usbGone` after. Nothing is
+  /// asked of the user while only watching.
   void watchUsb();
+
+  /// While on, a phone found on the cable is asked about (Android's permission) and switched
+  /// to accessory mode. Turned on only by the USB screen, so the questions come where the
+  /// person is expecting them, and off again when it closes.
+  void setUsbPrompting(bool on);
 
   @async
   String? joinWifi(WifiGroup group);

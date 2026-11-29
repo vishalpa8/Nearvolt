@@ -684,26 +684,57 @@ void main() {
   group('a USB cable', () {
     const cable = Peer(id: 'usb', name: 'Samsung S25', kind: DeviceKind.phone, link: 'USB cable');
 
-    testWidgets('is noticed on the home screen, with Send files and Receive right there', (tester) async {
+    testWidgets('a phone seen on the cable is shown on the home screen, and nothing is asked there', (tester) async {
       await open(tester);
       expect(find.textContaining('USB cable'), findsNothing);
 
-      engine.usb.add(cable);
+      engine.seen.add('Samsung S25');
       await tester.pumpAndSettle();
-      expect(
-        find.text('Connected to Samsung S25 by USB cable. Send files, or open Receive to get them.'),
-        findsOneWidget,
-      );
-      expect(find.text('Send files'), findsOneWidget);
-      expect(find.text('Receive'), findsNWidgets(2), reason: 'the card and the big button');
+      expect(find.text('Samsung S25 is on the USB cable. Open the USB screen to connect.'), findsOneWidget);
+      expect(engine.prompting, isEmpty, reason: 'no permission question on the home screen');
+      expect(engine.cableSessions, 0);
 
-      engine.usb.add(null);
+      engine.seen.add(null);
       await tester.pumpAndSettle();
-      expect(find.textContaining('by USB cable'), findsNothing, reason: 'unplugged');
+      expect(find.textContaining('on the USB cable'), findsNothing, reason: 'unplugged');
     });
 
-    testWidgets('Send files picks files and sends them over the cable, with nothing to confirm first', (tester) async {
+    testWidgets('the questions start only on the USB screen, and stop when it closes', (tester) async {
       await open(tester);
+      engine.seen.add('Samsung S25');
+      await tester.pumpAndSettle();
+
+      await go(tester, 'Connect');
+      expect(engine.prompting, [true], reason: 'asking starts on the USB screen');
+      expect(find.text('Looking for the other phone'), findsOneWidget);
+      expect(engine.cableSessions, 1, reason: 'it already waits for files, with no code, NFC or Wi-Fi');
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(engine.prompting, [true, false], reason: 'and stops when the screen closes');
+    });
+
+    testWidgets('the USB screen needs no Wi-Fi, NFC or permission, even with all of them off', (tester) async {
+      engine.missing = const [];
+      await openMethod(tester, 'USB cable');
+      expect(engine.prepared, [Purpose.cable]);
+      expect(find.text('Turn these on to continue'), findsNothing);
+      expect(find.text('Looking for the other phone'), findsOneWidget);
+    });
+
+    testWidgets('once the phones are linked the USB screen shows who, and waits for their files', (tester) async {
+      await openMethod(tester, 'USB cable');
+      engine.cableNow = cable;
+      engine.usb.add(cable);
+      await tester.pumpAndSettle();
+      expect(find.text('Connected to Samsung S25'), findsOneWidget);
+      expect(find.textContaining('waiting for files from Samsung S25'), findsOneWidget);
+      expect(find.bySemanticsLabel('QR code to connect'), findsNothing, reason: 'no code on a cable');
+    });
+
+    testWidgets('Send files picks files and sends them, with nothing to confirm first', (tester) async {
+      await openMethod(tester, 'USB cable');
+      engine.cableNow = cable;
       engine.usb.add(cable);
       await tester.pumpAndSettle();
 
@@ -723,28 +754,28 @@ void main() {
       expect(engine.queued, [album], reason: 'the chosen files go as soon as the other phone accepts');
     });
 
-    testWidgets('Receive from the card opens Receive', (tester) async {
+    testWidgets('a link made while on the home screen opens the USB screen by itself', (tester) async {
       await open(tester);
+      engine.cableNow = cable;
       engine.usb.add(cable);
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Receive'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(engine.receiveSessions, 1);
+      expect(find.text('Connected to Samsung S25'), findsWidgets);
+      expect(find.text('Send files'), findsOneWidget);
+      expect(engine.prompting, [true]);
+    });
+
+    testWidgets('unplugging a working cable closes the USB screen and says so', (tester) async {
+      await open(tester);
+      engine.cableNow = cable;
+      engine.usb.add(cable);
+      await tester.pumpAndSettle();
+      engine.cableNow = null;
+      engine.usb.add(null);
+      await tester.pumpAndSettle();
+      expect(find.text('The USB cable was unplugged.'), findsOneWidget);
+      expect(find.text('Send files'), findsNothing);
     });
   });
-
-  testWidgets('a USB cable connects as soon as the other phone answers', (tester) async {
-    await openMethod(tester, 'USB cable');
-    expect(engine.prepared, [Purpose.usb]);
-
-    engine.usb.add(const Peer(id: 'usb', name: 'USB cable', kind: DeviceKind.phone, link: 'USB cable'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Sending to'), findsOneWidget);
-    expect(engine.connectedTo?.id, 'usb');
-  });
-
   testWidgets('a missing permission closes the page: nothing starts until it is allowed', (tester) async {
     engine.missing = const [Need.permission, Need.location];
     await openMethod(tester, 'Tap phones');

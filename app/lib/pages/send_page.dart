@@ -14,6 +14,7 @@ import '../ui/molecules.dart';
 import '../ui/organisms.dart';
 import '../ui/templates.dart';
 import 'connection_page.dart';
+import 'receive_page.dart';
 
 /// The ways to reach a phone with Receive open. Only the one chosen runs, and
 /// it asks only for what it needs. Files can be chosen first, and then go as
@@ -179,7 +180,7 @@ class _SendPageState extends State<SendPage> {
             icon: Icons.usb_rounded,
             title: 'USB cable',
             detail: 'Plug the phones into each other. Steady, about 35 MB/s. No Wi-Fi needed.',
-            onTap: () => _open(context, _UsbPage(engine: engine, files: _unsent)),
+            onTap: () => _open(context, ReceivePage(engine: engine, profile: widget.profile, cable: true)),
           ),
         ],
       ),
@@ -298,45 +299,6 @@ class _TapPageState extends State<_TapPage> with NeedsMixin, _MethodMixin<_TapPa
         icon: Icons.nfc_rounded,
         headline: 'Hold the backs of the phones together',
         detail: 'Keep them still for a moment. The other phone needs Receive open.',
-      );
-}
-
-class _UsbPage extends StatefulWidget {
-  const _UsbPage({required this.engine, this.files});
-
-  final TransferEngine engine;
-  final Selection? files;
-
-  @override
-  State<_UsbPage> createState() => _UsbPageState();
-}
-
-class _UsbPageState extends State<_UsbPage> with NeedsMixin, _MethodMixin<_UsbPage, Peer?> {
-  @override
-  TransferEngine get engine => widget.engine;
-
-  @override
-  Selection? get files => widget.files;
-
-  @override
-  Purpose get purpose => Purpose.usb;
-
-  @override
-  Stream<Peer?> find() => engine.usbPeer();
-
-  @override
-  void found(Peer? device) {
-    if (device != null) connectTo(device);
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      blockedPage('USB cable') ??
-      _Waiting(
-        title: 'USB cable',
-        icon: Icons.usb_rounded,
-        headline: 'Connect the phones with a USB cable',
-        detail: 'A USB-C to USB-C cable, or an adapter. The other phone needs Receive open and asks once to allow it.',
       );
 }
 

@@ -14,6 +14,8 @@ class NativeEngine implements TransferEngine, NearvoltEvents {
   final _platform = NearvoltPlatform();
   final _taps = StreamController<String>.broadcast();
   final _usb = StreamController<Peer?>.broadcast();
+  final _seen = StreamController<String?>.broadcast();
+  String? _seenName;
   final _updateProgress = StreamController<double>.broadcast();
   late DeviceInfo _device;
   Peer? _usbPeer;
@@ -29,6 +31,13 @@ class NativeEngine implements TransferEngine, NearvoltEvents {
   Future<DeviceProfile> start() async {
     NearvoltEvents.setUp(this);
     _device = await _platform.deviceInfo();
+    // A new screen starts with nothing in flight. Whatever an earlier one left running (a
+    // connection still being made, the service notification) is ended: nobody can see it any more,
+    // and it would otherwise block updates with "Disconnect first".
+    rust.disconnect();
+    rust.disconnectReceiving();
+    rust.stopReceiving();
+    await _platform.stopTransferService();
     rust.startEngine(dataDir: _device.dataDir, deviceName: _device.name);
     return DeviceProfile(
       name: _device.name,
@@ -75,9 +84,10 @@ class NativeEngine implements TransferEngine, NearvoltEvents {
 
   List<Need> _needs(Readiness r, Purpose purpose) => [
     if (purpose.usesWifiDirect && !r.permission) r.permissionInSettings ? Need.permissionInSettings : Need.permission,
-    // Receive offers tapping too, so its phone needs NFC on to be tapped.
-    if ((purpose == Purpose.tap || purpose == Purpose.receive) && !r.nfc) Need.nfc,
-    if (purpose != Purpose.usb && !r.wifi) Need.wifi,
+    // Only tapping needs NFC. A phone with NFC off can still receive by a scanned code or a cable,
+    // so Receive says tapping won't work instead of staying closed.
+    if (purpose == Purpose.tap && !r.nfc) Need.nfc,
+    if (purpose != Purpose.cable && !r.wifi) Need.wifi,
     if (purpose.usesWifiDirect && !r.location) Need.location,
   ];
 
@@ -103,12 +113,31 @@ class NativeEngine implements TransferEngine, NearvoltEvents {
         );
       case PlatformEventKind.usbDisconnected:
         _usb.add(_usbPeer = null);
+      case PlatformEventKind.usbSeen:
+        _seen.add(_seenName = event.name ?? 'a phone');
+      case PlatformEventKind.usbGone:
+        _seen.add(_seenName = null);
     }
   }
 
   @override
   Stream<String> taps() =>
       _whileListened(_taps.stream, name: 'tap', start: _platform.startTapReading, stop: _platform.stopTapReading);
+
+  @override
+  Peer? get cable => _usbPeer;
+
+  @override
+  Stream<String?> cableSeen() => _whileListened(
+    _seen.stream,
+    name: 'usb-seen',
+    start: _platform.watchUsb,
+    stop: () async {},
+    initial: [_seenName],
+  );
+
+  @override
+  Future<void> useCable(bool on) => _platform.setUsbPrompting(on);
 
   @override
   Stream<Peer?> usbPeer() =>
@@ -308,7 +337,7 @@ class NativeEngine implements TransferEngine, NearvoltEvents {
   }
 
   @override
-  Stream<Connection> receive() {
+  Stream<Connection> receive({bool cable = false}) {
     final out = StreamController<Connection>();
     final previous = _receiveClosed;
     final closed = Completer<void>();
@@ -321,11 +350,18 @@ class NativeEngine implements TransferEngine, NearvoltEvents {
       var serving = false;
       try {
         await previous;
-        await _platform.watchUsb();
         if (cancelled) return;
-        final events = rust.receive(destDir: _device.downloadDir, journalDir: _device.journalDir);
+        final events = rust.receive(destDir: _device.downloadDir, journalDir: _device.journalDir, cableOnly: cable);
         await for (final event in events) {
           diagnostics.record(event);
+          if (event.kind == rust.EventKind.ready && cable) {
+            // Over the cable there is no code to show, no NFC and no Wi-Fi Direct group: just wait.
+            // The service keeps the phone from being put to sleep while it waits.
+            _noteKey = '';
+            await _platform.startTransferService('USB cable connected');
+            serving = true;
+            continue;
+          }
           if (event.kind == rust.EventKind.ready) {
             var tickets = rust.receiveTickets();
             live.emit(live.state.copyWith(ticket: tickets.privateTicket));
@@ -345,7 +381,7 @@ class NativeEngine implements TransferEngine, NearvoltEvents {
           live.apply(event);
           if (event.kind == rust.EventKind.connected) {
             // Connected: the radios that found this phone have done their job.
-            await _platform.stopAdvertising(event.route);
+            if (!cable) await _platform.stopAdvertising(event.route);
             if (!serving) {
               _noteKey = '';
               await _platform.startTransferService('Connected to ${live.state.peer}');

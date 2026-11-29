@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart';
-import '../engine/messages.dart';
 import '../engine/models.dart';
 import '../theme.dart';
 import '../ui/molecules.dart';
@@ -40,9 +39,12 @@ class _HomePageState extends State<HomePage> {
 
   Timer? _timer;
 
-  /// The phone at the other end of a USB cable, while one is connected.
+  /// The phone at the other end of a USB cable, once linked, and the name of one that is on the
+  /// cable but not linked yet (nothing has been asked of the person for it).
   Peer? _cable;
+  String? _seen;
   StreamSubscription<Peer?>? _cableUpdates;
+  StreamSubscription<String?>? _seenUpdates;
 
   /// How soon after opening the app, and then how often, it looks for a new version.
   static const firstCheck = Duration(seconds: 6);
@@ -54,7 +56,15 @@ class _HomePageState extends State<HomePage> {
     _timer = Timer(firstCheck, _backgroundCheck);
     // A cable can be plugged in at any time, so it is noticed from the home screen.
     _cableUpdates = widget.engine.usbPeer().listen((peer) {
-      if (mounted) setState(() => _cable = peer);
+      if (!mounted) return;
+      setState(() => _cable = peer);
+      // Once the phones are linked the USB screen opens by itself, so nobody has to go looking for
+      // it. Not over something the person is in the middle of. Linking only happens after the
+      // person asked for it on the USB screen (or the other phone did), so nothing is sprung on them.
+      if (peer != null && !_cableOpen && (ModalRoute.of(context)?.isCurrent ?? false)) _openCable();
+    });
+    _seenUpdates = widget.engine.cableSeen().listen((name) {
+      if (mounted) setState(() => _seen = name);
     });
   }
 
@@ -62,6 +72,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _timer?.cancel();
     _cableUpdates?.cancel();
+    _seenUpdates?.cancel();
     super.dispose();
   }
 
@@ -82,16 +93,13 @@ class _HomePageState extends State<HomePage> {
   /// Whether the card running now should ask first; false after an offer the user accepted.
   var _ask = true;
 
-  /// Picks files, then sends them straight over the cable. The other phone is asked once, and
-  /// only to accept: there is no code to compare and nothing else to confirm.
-  Future<void> _sendOverCable(Peer peer) async {
-    final kind = await showPickMenu(context);
-    if (kind == null || !mounted) return;
-    final picked = await pickSelection(context, widget.engine, kind);
-    if (picked == null || !mounted) return;
-    if (picked.skipped > 0) showNote(context, leftOut(picked.skipped));
-    if (picked.files.isEmpty) return;
-    await openConnection(context, widget.engine, peer, files: picked);
+  var _cableOpen = false;
+
+  /// The cable's screen: waiting for files from the other phone, with a button to send some.
+  Future<void> _openCable() async {
+    _cableOpen = true;
+    await _open(ReceivePage(engine: widget.engine, profile: widget.profile, cable: true));
+    _cableOpen = false;
   }
 
   void _update({bool ask = true}) => setState(() {
@@ -101,7 +109,7 @@ class _HomePageState extends State<HomePage> {
     _updating = true;
   });
 
-  void _open(Widget page) => Navigator.of(context).push(
+  Future<void> _open(Widget page) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       settings: RouteSettings(name: page.runtimeType.toString()),
       builder: (_) => page,
@@ -181,13 +189,9 @@ class _HomePageState extends State<HomePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (_cable case final peer?) ...[
+        if (_cable != null || _seen != null) ...[
           const SizedBox(height: Space.l),
-          CableCard(
-            name: peer.name,
-            onSend: () => _sendOverCable(peer),
-            onReceive: () => _open(ReceivePage(engine: engine, profile: profile)),
-          ),
+          CableCard(name: _cable?.name ?? _seen!, linked: _cable != null, onOpen: _openCable),
         ],
         if (_offered case final version?) ...[
           const SizedBox(height: Space.l),

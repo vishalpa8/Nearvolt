@@ -87,15 +87,26 @@ void main() {
 
   testWidgets('cable', (tester) async {
     await phone(tester, NearvoltApp(engine: engine, profile: profile));
-    engine.usb.add(const Peer(id: 'usb', name: 'Samsung S25', kind: DeviceKind.phone, link: 'USB cable'));
+    engine.seen.add('Samsung S25');
     await tester.pumpAndSettle();
     await shoot('cable');
   });
 
-  testWidgets('send', (tester) async {
+  testWidgets('usb looking', (tester) async {
     await phone(tester, NearvoltApp(engine: engine, profile: profile));
     await go(tester, 'Send');
-    await shoot('send');
+    await go(tester, 'USB cable');
+    await tester.pump(const Duration(milliseconds: 400));
+    await shoot('usb_looking');
+  });
+
+  testWidgets('usb linked', (tester) async {
+    const cable = Peer(id: 'usb', name: 'Samsung S25', kind: DeviceKind.phone, link: 'USB cable');
+    await phone(tester, NearvoltApp(engine: engine, profile: profile));
+    engine.cableNow = cable;
+    engine.usb.add(cable);
+    await tester.pumpAndSettle();
+    await shoot('usb_linked');
   });
 
   testWidgets('send with the speed tip', (tester) async {

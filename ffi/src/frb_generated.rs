@@ -340,6 +340,7 @@ fn wire__crate__api__receive_impl(
             let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_dest_dir = <String>::sse_decode(&mut deserializer);
             let api_journal_dir = <String>::sse_decode(&mut deserializer);
+            let api_cable_only = <bool>::sse_decode(&mut deserializer);
             let api_events =
                 <StreamSink<crate::api::TransferEvent, flutter_rust_bridge::for_generated::SseCodec>>::sse_decode(
                     &mut deserializer,
@@ -347,7 +348,7 @@ fn wire__crate__api__receive_impl(
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>((move || {
-                    let output_ok = crate::api::receive(api_dest_dir, api_journal_dir, api_events)?;
+                    let output_ok = crate::api::receive(api_dest_dir, api_journal_dir, api_cable_only, api_events)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }

@@ -377,6 +377,8 @@ class PlatformHost(private val activity: MainActivity, private val events: Nearv
 
     override fun watchUsb() = usb.watch()
 
+    override fun setUsbPrompting(on: Boolean) = usb.prompt(on)
+
     override suspend fun joinWifi(group: WifiGroup): String? {
         val started = SystemClock.elapsedRealtime()
         val address = if (nearbyGranted) wifiDirect.join(group) else null

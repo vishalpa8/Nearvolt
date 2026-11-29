@@ -278,8 +278,13 @@ pub fn read_ticket(text: String) -> Result<TicketInfo> {
 
 /// Opens Receive: waits for one phone to connect, then receives its batches until
 /// either phone disconnects. Files go to `dest_dir`; journals for interrupted
-/// transfers go to `journal_dir`.
-pub fn receive(dest_dir: String, journal_dir: String, events: StreamSink<TransferEvent>) -> Result<()> {
+/// transfers go to `journal_dir`. With `cable_only` it listens on the USB cable alone.
+pub fn receive(
+    dest_dir: String,
+    journal_dir: String,
+    cable_only: bool,
+    events: StreamSink<TransferEvent>,
+) -> Result<()> {
     let engine = engine()?;
     let _context = engine.runtime.enter();
     let options = ReceiveOptions {
@@ -288,7 +293,10 @@ pub fn receive(dest_dir: String, journal_dir: String, events: StreamSink<Transfe
         device_name: engine.device_name.clone(),
         allow_code_pairing: true,
     };
-    let receiver = Arc::new(Receiver::bind(&engine.identity, SocketAddr::from(([0, 0, 0, 0], 0)), options)?);
+    // Over a USB cable only the cable is listened on: nothing is open to the network, and no
+    // Wi-Fi, NFC or QR code is involved.
+    let bind = if cable_only { SocketAddr::from(([127, 0, 0, 1], 0)) } else { SocketAddr::from(([0, 0, 0, 0], 0)) };
+    let receiver = Arc::new(Receiver::bind(&engine.identity, bind, options)?);
     let pending: Pending = Arc::default();
     let approve: Approver = {
         let (pending, sink) = (pending.clone(), events.clone());

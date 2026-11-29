@@ -40,6 +40,17 @@ class Usb(private val context: Context, private val emit: (PlatformEvent) -> Uni
     /** Devices already asked about or switched, so the same cable isn't asked about every moment. */
     private val tried = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+    /**
+     * Whether a phone found on the cable may be asked about (Android's permission) and switched.
+     * Off while only watching, so nothing pops up on the home screen; the USB screen turns it on.
+     */
+    @Volatile
+    private var prompting = false
+
+    /** The phone last reported as being on the cable, to say it once and to say when it has gone. */
+    @Volatile
+    private var seen: String? = null
+
     /** The other phone's name, learned before it reappears in accessory mode. */
     @Volatile
     private var peerName: String? = null
@@ -78,10 +89,41 @@ class Usb(private val context: Context, private val emit: (PlatformEvent) -> Uni
         // A device that has gone, or a cable that was replugged, is looked at afresh.
         val names = devices.map { it.deviceName }.toSet()
         tried.removeIf { it != ASK_ACCESSORY && it.substringAfter(':') !in names }
-        if (manager.accessoryList.isNullOrEmpty()) tried.remove(ASK_ACCESSORY)
-        manager.accessoryList?.forEach(::onAccessory)
+        val accessories = manager.accessoryList.orEmpty().filter { it.manufacturer == IDENTITY[0] && it.model == IDENTITY[1] }
+        if (accessories.isEmpty()) tried.remove(ASK_ACCESSORY)
+        accessories.forEach(::onAccessory)
         devices.forEach { onDevice(it, ask = true) }
+        // Say when a phone is on the cable (without asking anything), and when it is gone.
+        val phone = devices.firstOrNull { isPhone(it) }
+        when {
+            link != null -> Unit
+            phone != null -> noteSeen(phone.productName ?: "a phone")
+            accessories.isNotEmpty() -> noteSeen("a phone")
+            else -> noteGone()
+        }
     }
+
+    private fun noteSeen(name: String) {
+        if (seen == name) return
+        seen = name
+        AppLog.write("usb", "$name is on the cable")
+        emit(PlatformEvent(PlatformEventKind.USB_SEEN, name = name))
+    }
+
+    private fun noteGone() {
+        if (seen == null) return
+        seen = null
+        AppLog.write("usb", "nothing is on the cable any more")
+        emit(PlatformEvent(PlatformEventKind.USB_GONE))
+    }
+
+    /** The USB screen is open (or closed): from now on a phone on the cable may be asked about. */
+    fun prompt(on: Boolean) {
+        prompting = on
+        if (on) guarded { scan() }
+    }
+
+    private fun isPhone(device: UsbDevice) = (device.vendorId == GOOGLE && device.productId in ACCESSORY_PRODUCTS) || looksLikePhone(device)
 
     fun close() {
         if (watching) context.unregisterReceiver(events)
@@ -110,7 +152,8 @@ class Usb(private val context: Context, private val emit: (PlatformEvent) -> Uni
     private fun onAccessory(accessory: UsbAccessory) {
         if (link != null || accessory.manufacturer != IDENTITY[0] || accessory.model != IDENTITY[1]) return
         if (!manager.hasPermission(accessory)) {
-            if (tried.add(ASK_ACCESSORY)) {
+            // Android's own question about this accessory is the one that matters; ours only on the USB screen.
+            if (prompting && tried.add(ASK_ACCESSORY)) {
                 AppLog.write("usb", "the other phone switched this one to accessory mode; asking Android for access")
                 manager.requestPermission(accessory, permissionIntent())
             }
@@ -141,9 +184,11 @@ class Usb(private val context: Context, private val emit: (PlatformEvent) -> Uni
         if (link != null) return
         val accessory = device.vendorId == GOOGLE && device.productId in ACCESSORY_PRODUCTS
         if (!accessory && !looksLikePhone(device)) return
+        // Nothing is asked or switched unless the USB screen is open: a phone on the cable is just noted.
+        if (!prompting && !accessory) return
         if (!manager.hasPermission(device)) {
             // Asked once: Android keeps one question on screen, and repeating it only stacks them.
-            if ((ask || !accessory) && tried.add("ask:${device.deviceName}")) {
+            if (prompting && (ask || !accessory) && tried.add("ask:${device.deviceName}")) {
                 AppLog.write("usb", "found ${device.productName ?: "a device"} on the cable; asking Android for access")
                 manager.requestPermission(device, permissionIntent())
             }

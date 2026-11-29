@@ -25,6 +25,17 @@ abstract interface class TransferEngine {
   /// The phone at the other end of a USB cable, or null, while listened to.
   Stream<Peer?> usbPeer();
 
+  /// The phone at the other end of a USB cable right now, if any.
+  Peer? get cable;
+
+  /// The name of a phone that is on the USB cable, before any link and before anything was
+  /// asked (null when there is none), while listened to.
+  Stream<String?> cableSeen();
+
+  /// Allows (or stops) asking about a phone on the cable: Android's permission and the switch.
+  /// Only the USB screen turns it on, so the questions never come up on the home screen.
+  Future<void> useCable(bool on);
+
   /// The receiver a ticket describes.
   Peer deviceFor(String ticket);
 
@@ -57,7 +68,7 @@ abstract interface class TransferEngine {
 
   /// Opens Receive until the stream is cancelled: shows a code, then serves one
   /// phone's connection until either side disconnects.
-  Stream<Connection> receive();
+  Stream<Connection> receive({bool cable = false});
 
   /// Answers a phone asking to connect.
   /// Returns false when that question is gone, for example because the phone

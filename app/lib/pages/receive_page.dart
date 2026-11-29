@@ -10,15 +10,23 @@ import '../ui/atoms.dart';
 import '../ui/organisms.dart';
 import '../ui/templates.dart';
 import 'connection_page.dart';
+import 'send_page.dart' show openConnection;
 
 /// While this page is open, a sender can scan its code, tap phones with it
 /// or plug in a cable. Once one connects, it
 /// stays connected until either phone disconnects.
+///
+/// With [cable] it is the USB screen: no code, no NFC, no Wi-Fi, nothing to set up. It looks
+/// for the other phone on the cable (asking Android's permission here, and nowhere else), then
+/// waits for it to send, and can send too.
 class ReceivePage extends StatefulWidget {
-  const ReceivePage({super.key, required this.engine, required this.profile});
+  const ReceivePage({super.key, required this.engine, required this.profile, this.cable = false});
 
   final TransferEngine engine;
   final DeviceProfile profile;
+
+  /// This is the USB screen.
+  final bool cable;
 
   @override
   State<ReceivePage> createState() => _ReceivePageState();
@@ -48,7 +56,34 @@ class _ReceivePageState extends State<ReceivePage> with NeedsMixin {
   TransferEngine get engine => widget.engine;
 
   @override
-  Purpose get purpose => Purpose.receive;
+  Purpose get purpose => widget.cable ? Purpose.cable : Purpose.receive;
+
+  /// The phone linked over the cable, once there is one.
+  Peer? _peer;
+  StreamSubscription<Peer?>? _unplugged;
+
+  /// NFC is off on this phone, so tapping can't reach it. Said on the page; nothing is blocked.
+  var _nfcOff = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.cable) {
+      // From here on a phone on the cable may be asked about; closing the screen stops that.
+      _peer = widget.engine.cable;
+      widget.engine.useCable(true);
+      _unplugged = widget.engine.usbPeer().listen((peer) {
+        if (!mounted) return;
+        final lost = _peer != null && peer == null;
+        setState(() => _peer = peer);
+        // A cable that was working and is unplugged ends the screen, unless a transfer is showing.
+        if (lost && !_showing && !_leaving) {
+          showNote(context, 'The USB cable was unplugged.');
+          Navigator.of(context).maybePop();
+        }
+      });
+    }
+  }
 
   /// How long Receive stays open with nobody connecting. A Wi-Fi Direct
   /// group and NFC cost battery.
@@ -73,8 +108,14 @@ class _ReceivePageState extends State<ReceivePage> with NeedsMixin {
       _c = const Connection();
       _idleStopped = false;
     });
-    _session = engine.receive().listen(_update);
-    _armIdle();
+    _session = engine.receive(cable: widget.cable).listen(_update);
+    if (!widget.cable) {
+      engine.needs(Purpose.tap).then((needs) {
+        if (mounted) setState(() => _nfcOff = needs.contains(Need.nfc));
+      });
+    }
+    // A cable that is plugged in is not left waiting for ever, nor closed for being quiet.
+    if (!widget.cable) _armIdle();
   }
 
   void _armIdle() {
@@ -122,6 +163,8 @@ class _ReceivePageState extends State<ReceivePage> with NeedsMixin {
 
   @override
   void dispose() {
+    if (widget.cable) widget.engine.useCable(false);
+    _unplugged?.cancel();
     _idle?.cancel();
     _session?.cancel();
     _updates.close();
@@ -131,7 +174,7 @@ class _ReceivePageState extends State<ReceivePage> with NeedsMixin {
 
   @override
   Widget build(BuildContext context) {
-    if (blockedPage('Receive') case final page?) return page;
+    if (blockedPage(widget.cable ? 'USB cable' : 'Receive') case final page?) return page;
     final text = Theme.of(context).textTheme;
     final ticket = _c.ticket;
     return PopScope(
@@ -139,14 +182,71 @@ class _ReceivePageState extends State<ReceivePage> with NeedsMixin {
         if (didPop) _leave();
       },
       child: PageScaffold(
-        title: 'Receive',
+        title: widget.cable ? 'USB cable' : 'Receive',
         onBack: () => Navigator.of(context).maybePop(),
         body: SingleChildScrollView(
-          child: Column(children: [if (_idleStopped) ..._stopped(text) else ..._open(text, ticket)]),
+          child: Column(
+            children: [
+              if (widget.cable)
+                ..._cableBody(text, _peer)
+              else if (_idleStopped)
+                ..._stopped(text)
+              else
+                ..._open(text, ticket),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  /// Picks files and sends them over the cable. The other phone is asked once, only to accept.
+  Future<void> _sendFiles(Peer peer) async {
+    final kind = await showPickMenu(context);
+    if (kind == null || !mounted) return;
+    final picked = await pickSelection(context, engine, kind);
+    if (picked == null || !mounted) return;
+    if (picked.skipped > 0) showNote(context, leftOut(picked.skipped));
+    if (picked.files.isEmpty) return;
+    await openConnection(context, engine, peer, files: picked);
+  }
+
+  /// A phone on a cable: one picture, who it is, and what happens next.
+  List<Widget> _cableBody(TextTheme text, Peer? cable) => [
+    const SizedBox(height: Space.xxl),
+    Container(
+      width: 120,
+      height: 120,
+      decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.accentSoft),
+      child: const Icon(Icons.usb_rounded, size: 56, color: AppColors.accent),
+    ),
+    const SizedBox(height: Space.xl),
+    if (cable == null) ...[
+      Text('Looking for the other phone', style: text.titleLarge, textAlign: TextAlign.center),
+      const SizedBox(height: Space.s),
+      Text(
+        'Connect the phones with a USB cable and open Nearvolt on both. If Android asks to allow access, tap Allow.',
+        style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: Space.xl),
+      const Center(child: CircularProgressIndicator(color: AppColors.accent)),
+    ] else ...[
+      Text('Connected to ${cable.name}', style: text.titleLarge, textAlign: TextAlign.center),
+      const SizedBox(height: Space.s),
+      Text(
+        'This phone is waiting for files from ${cable.name}. When they send some, you are asked to accept.',
+        style: text.bodyMedium?.copyWith(color: AppColors.textSecondary),
+        textAlign: TextAlign.center,
+      ),
+      const SizedBox(height: Space.xxl),
+      FilledButton.icon(
+        onPressed: () => _sendFiles(cable),
+        icon: const Icon(Icons.north_east_rounded),
+        label: const Text('Send files'),
+      ),
+    ],
+  ];
 
   /// Receive closed itself after 10 quiet minutes.
   List<Widget> _stopped(TextTheme text) => [
@@ -188,7 +288,13 @@ class _ReceivePageState extends State<ReceivePage> with NeedsMixin {
     const Pill(label: 'Waiting for a sender', color: AppColors.success),
     const SizedBox(height: Space.xxl),
     const _Hint(icon: Icons.qr_code_scanner_rounded, text: 'Scan this code on the other phone'),
-    if (widget.profile.hasNfc) const _Hint(icon: Icons.nfc_rounded, text: 'Or tap the phones together'),
+    if (widget.profile.hasNfc)
+      _Hint(
+        icon: Icons.nfc_rounded,
+        text: _nfcOff
+            ? 'NFC is off, so tapping won\'t work. Turn it on in Settings to tap.'
+            : 'Or tap the phones together',
+      ),
     const _Hint(icon: Icons.usb_rounded, text: 'Or connect the phones with a USB cable'),
   ];
 }
