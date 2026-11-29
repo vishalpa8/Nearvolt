@@ -11,8 +11,9 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 
 use futures::FutureExt;
-use nearvolt_core::protocol::FileEntry;
+use nearvolt_core::protocol::{read_msg, write_msg, Control, FileEntry, FileHeader, PROTOCOL_VERSION};
 use nearvolt_core::transfer::FailureKind;
+use nearvolt_core::transport::Connector;
 use nearvolt_core::{
     connect, send, Approver, Command, Event, EventSender, FileSet, Identity, Link, MuxLink, Peer, RawStream,
     ReceiveOptions, Receiver, SendOptions, SourceOpener, Stats, Summary, TcpLink,
@@ -427,13 +428,17 @@ async fn cancelling_a_batch_from_the_sending_phone_leaves_the_next_batch_alone()
     })
     .await;
 
-    // Files of batch 0 that were already through stay (the small one is sent first); the`n    // big one is gone with nothing half-written, and batch 1 arrived.`n    let files = saved(&run.dst);`n    assert!(files.contains(&"other/note.txt".to_string()), "batch 1 should have arrived: {files:?}");`n    assert!(!files.iter().any(|f| f.contains("big.bin")), "the cancelled big file should be gone: {files:?}");
+    // Files of batch 0 that were already through stay (the small one is sent first); the
+    // big one is gone with nothing half-written, and batch 1 arrived.
+    let files = saved(&run.dst);
+    assert!(files.contains(&"other/note.txt".to_string()), "batch 1 should have arrived: {files:?}");
+    assert!(!files.iter().any(|f| f.contains("big.bin")), "the cancelled big file should be gone: {files:?}");
     for events in [&run.sent, &run.received] {
         assert!(
             events.iter().any(|e| matches!(e, Event::BatchFailed { batch: 0, kind: FailureKind::Cancelled, .. })),
             "batch 0 should be reported cancelled: {events:?}"
         );
-        assert_eq!(completed_files(events), vec![(1, 1)]);
+        assert_eq!(completed_files(events), vec![(1, 1)], "each batch is reported done once: {events:?}");
     }
 }
 
@@ -453,8 +458,82 @@ async fn cancelling_a_batch_from_the_receiving_phone_leaves_the_next_batch_alone
             events.iter().any(|e| matches!(e, Event::BatchFailed { batch: 0, kind: FailureKind::Cancelled, .. })),
             "batch 0 should be reported cancelled: {events:?}"
         );
-        assert_eq!(completed_files(events), vec![(1, 1)]);
+        assert_eq!(completed_files(events), vec![(1, 1)], "each batch is reported done once: {events:?}");
     }
+}
+/// A sender that reconnects before it heard `Complete` offers the same batch again. The files are
+/// already saved, so it is told it is done: nothing is received a second time under a new name.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_batch_offered_again_after_it_completed_is_not_received_twice() {
+    use tokio::io::AsyncWriteExt;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let dst = tmp.path().join("dst");
+    let rx = receiver(&dst, false);
+    let ticket = rx.ticket();
+    let (events_tx, mut events_rx) = mpsc::unbounded_channel();
+    let running = tokio::spawn(async move {
+        let result = rx.run(approve_all(Arc::default()), Arc::new(Stats::default()), Some(events_tx)).await;
+        (rx, result)
+    });
+
+    let link = TcpLink::new(ticket.addrs.clone());
+    let connector = Connector::new(&Identity::generate().unwrap(), Some(ticket.fingerprint)).unwrap();
+    let hello = |session| Control::Hello {
+        version: PROTOCOL_VERSION,
+        secret: ticket.secret,
+        device_name: "test sender".into(),
+        session,
+        commitment: None,
+    };
+    let offer = Control::Offer { batch: 0, files: vec![FileEntry { path: "a.txt".into(), size: 5, modified: None }] };
+    // A control connection, up to `Ready`; returns it and the session the receiver made.
+    let open = || async {
+        let mut control = connector.connect(link.open_stream().await.unwrap()).await.unwrap();
+        write_msg(&mut control, &hello(None)).await.unwrap();
+        let Control::Welcome { session, .. } = read_msg(&mut control).await.unwrap() else { panic!("no welcome") };
+        loop {
+            match read_msg(&mut control).await.unwrap() {
+                Control::Ready => return (control, session),
+                Control::Ping => {}
+                other => panic!("unexpected {other:?}"),
+            }
+        }
+    };
+    // The next message that isn't a heartbeat.
+    async fn next<S: tokio::io::AsyncRead + Unpin>(stream: &mut S) -> Control {
+        loop {
+            match read_msg(stream).await.unwrap() {
+                Control::Ping | Control::Progress { .. } => {}
+                other => return other,
+            }
+        }
+    }
+
+    let (mut control, session) = open().await;
+    write_msg(&mut control, &offer).await.unwrap();
+    assert!(matches!(next(&mut control).await, Control::Accept { .. }));
+    let mut data = connector.connect(link.open_stream().await.unwrap()).await.unwrap();
+    write_msg(&mut data, &hello(Some(session))).await.unwrap();
+    data.write_all(&FileHeader { batch: 0, file: 0, offset: 0, len: 5 }.encode()).await.unwrap();
+    data.write_all(b"hello").await.unwrap();
+    data.write_all(blake3::hash(b"hello").as_bytes()).await.unwrap();
+    data.flush().await.unwrap();
+    assert!(matches!(next(&mut control).await, Control::Complete { batch: 0, files: 1, bytes: 5 }));
+
+    // The link drops before the sender could act on it, and it comes back and offers it again.
+    drop((control, data));
+    let (mut control, _) = open().await;
+    write_msg(&mut control, &offer).await.unwrap();
+    let again = tokio::time::timeout(std::time::Duration::from_secs(5), next(&mut control)).await.unwrap();
+    assert!(matches!(again, Control::Complete { batch: 0, files: 1, bytes: 5 }), "told it is done: {again:?}");
+
+    write_msg(&mut control, &Control::Bye).await.unwrap();
+    let (_rx, result) = tokio::time::timeout(std::time::Duration::from_secs(10), running).await.unwrap().unwrap();
+    result.unwrap();
+    let events = drain(&mut events_rx);
+    assert_eq!(completed_files(&events), vec![(0, 1)], "reported once: {events:?}");
+    assert_eq!(saved(&dst), vec!["a.txt".to_string()], "saved once, not again as `a (1).txt`");
 }
 /// Opens the first file for real and fails every other, as when a picked file
 /// is deleted or its permission is withdrawn in the middle of sending.

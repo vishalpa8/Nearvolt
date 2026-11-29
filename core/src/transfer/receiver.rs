@@ -189,6 +189,7 @@ impl Receiver {
             next_request: AtomicU64::new(1),
             active: tokio::sync::Mutex::new(None),
             totals: Mutex::new((0, 0)),
+            finished: Mutex::default(),
             started: Instant::now(),
             user: tokio::sync::Mutex::new(
                 self.user_rx.lock().unwrap().take().unwrap_or_else(|| mpsc::unbounded_channel().1),
@@ -325,6 +326,10 @@ struct Shared {
     /// resumes it after reconnecting.
     active: tokio::sync::Mutex<Option<Active>>,
     totals: Mutex<(u64, u64)>,
+    /// Batches received in full, by (transfer id, batch number), with their files and bytes. A sender
+    /// that reconnects before it saw Complete offers the batch again: it is told it is done, not
+    /// sent again (which would save every file a second time under a new name).
+    finished: Mutex<std::collections::HashMap<(String, u32), (u64, u64)>>,
     started: Instant,
     user: tokio::sync::Mutex<mpsc::UnboundedReceiver<UserCommand>>,
     peer_version: Arc<AtomicU32>,
@@ -559,7 +564,12 @@ async fn serve(
                 }
             },
             msg = control_rx.recv() => match msg {
-                Some(Ok(Control::Offer { batch, files })) => match open_batch(&shared, sender, batch, Offer { files }).await {
+                Some(Ok(Control::Offer { batch, files })) => match offered_again(&shared, sender, batch, &files) {
+                    // Already received in full: only the news of it was lost.
+                    Some((files, bytes)) => {
+                        write_msg(&mut send, &Control::Complete { batch, files, bytes }).await?;
+                    }
+                    None => match open_batch(&shared, sender, batch, Offer { files }).await {
                     Ok(state) => {
                         write_msg(&mut send, &Control::Accept { batch, have: state.have_list() }).await?;
                         complete = Some(state.complete.subscribe());
@@ -569,6 +579,7 @@ async fn serve(
                         emit(&shared.events, Event::BatchFailed { batch, reason: format!("{e:#}"), kind });
                         write_msg(&mut send, &reject(kind, &format!("{e:#}"))).await?;
                     }
+                    },
                 },
                 Some(Ok(Control::Ping)) => {}
                 // The sender gave up this batch: throw away what arrived of it.
@@ -615,13 +626,16 @@ async fn serve(
                     emit(&shared.events, with_batch(event, batch));
                 }
                 let summary = state.summary();
-                write_msg(&mut send, &Control::Complete { batch, files: summary.files, bytes: summary.bytes }).await?;
                 state.cleanup();
                 {
                     let mut totals = shared.totals.lock().unwrap();
                     *totals = (totals.0 + summary.files, totals.1 + summary.bytes);
                 }
+                // The files are saved: that is settled before the sender is told, so a link that
+                // drops right here can't make the batch be received twice.
+                shared.finished.lock().unwrap().insert((state.id.clone(), batch), (summary.files, summary.bytes));
                 emit(&shared.events, Event::Completed { batch, summary });
+                write_msg(&mut send, &Control::Complete { batch, files: summary.files, bytes: summary.bytes }).await?;
             }
             // A data stream that broke because of the network is the sender's to notice:
             // it reconnects and resumes. Here only the control stream decides whether the
@@ -673,6 +687,18 @@ async fn serve(
             }
         }
     }
+}
+
+/// The files and bytes of a batch this receiver already took in full, when the sender offers it
+/// again (it reconnected before it heard Complete).
+fn offered_again(
+    shared: &Shared,
+    sender: Fingerprint,
+    batch: u32,
+    files: &[crate::protocol::FileEntry],
+) -> Option<(u64, u64)> {
+    let id = transfer_id(&sender, &Offer { files: files.to_vec() });
+    shared.finished.lock().unwrap().get(&(id, batch)).copied()
 }
 
 /// A file report from a batch's own counters, which number their batch 0.
