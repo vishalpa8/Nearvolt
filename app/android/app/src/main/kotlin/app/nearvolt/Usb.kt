@@ -192,6 +192,8 @@ class Usb(private val context: Context, private val emit: (PlatformEvent) -> Uni
             connection.close()
             return
         }
+        // The packet size says which speed the two phones agreed on: 64, 512 or 1024 bytes.
+        AppLog.write("usb", "link speed: ${speedName(input.maxPacketSize)} (bulk packets of ${input.maxPacketSize} bytes)")
         fun checked(n: Int) = if (n < 0) throw IOException("the USB cable was disconnected") else n
         start(
             Pump(
@@ -325,6 +327,13 @@ class Usb(private val context: Context, private val emit: (PlatformEvent) -> Uni
 
         fun looksLikePhone(device: UsbDevice) = device.deviceClass != UsbConstants.USB_CLASS_HUB &&
             (0 until device.interfaceCount).all { device.getInterface(it).interfaceClass in PHONE_CLASSES }
+
+        /** What the bulk packet size of an accessory link means. A phone-to-phone link is often stuck at USB 2. */
+        fun speedName(packet: Int) = when {
+            packet >= 1024 -> "USB 3, SuperSpeed (up to about 400 MB/s)"
+            packet >= 512 -> "USB 2, high speed (at most about 35 MB/s)"
+            else -> "USB 1, full speed (about 1 MB/s)"
+        }
 
         /**
          * Writes so the last USB packet is short. A read on the other side then
