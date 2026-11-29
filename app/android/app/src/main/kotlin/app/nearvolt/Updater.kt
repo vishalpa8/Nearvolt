@@ -40,15 +40,7 @@ class Updater(private val activity: MainActivity, private val emit: (PlatformEve
     }
 
     suspend fun check(): UpdateInfo? = withContext(Dispatchers.IO) {
-        val manifest = try {
-            JSONObject(open(MANIFEST_URL).inputStream.bufferedReader().use { it.readText() })
-        } catch (e: IOException) {
-            AppLog.error("update", e)
-            throw FlutterError("offline", "Couldn't reach GitHub. Check your internet connection.")
-        } catch (e: JSONException) {
-            AppLog.error("update", e)
-            throw FlutterError("damaged", "The update information is damaged. Try again later.")
-        }
+        val manifest = newestManifest()
         AppLog.write("update", "latest ${manifest.optString("version")} (${manifest.optLong("code")}), installed ${installedCode()}")
         if (manifest.getLong("code") <= installedCode()) return@withContext null
         val apks = manifest.getJSONObject("apks")
@@ -230,6 +222,59 @@ class Updater(private val activity: MainActivity, private val emit: (PlatformEve
         return answer
     }
 
+    /**
+     * The newest release's update.json. GitHub's "latest release" address is a redirect that
+     * can keep pointing at the previous release for a few minutes after a new one is
+     * published, and said "up to date" at exactly the wrong moment. So the release list is
+     * asked as well, and the newer of the two answers wins; either failing is not a problem
+     * as long as the other answers.
+     */
+    private fun newestManifest(): JSONObject {
+        val answers = mutableListOf<Pair<String, JSONObject>>()
+        var failure: Exception? = null
+        for ((name, read) in listOf<Pair<String, () -> JSONObject>>(
+            "redirect" to { readJson(MANIFEST_URL) },
+            "release list" to { readJson(releaseManifestUrl()) },
+        )) {
+            try {
+                answers += name to read()
+            } catch (e: Exception) {
+                AppLog.write("update", "the $name didn't answer: ${e.javaClass.simpleName}: ${e.message}")
+                failure = e
+            }
+        }
+        if (answers.isEmpty()) {
+            failure?.let { AppLog.error("update", it) }
+            throw if (failure is JSONException) {
+                FlutterError("damaged", "The update information is damaged. Try again later.")
+            } else {
+                FlutterError("offline", "Couldn't reach GitHub. Check your internet connection.")
+            }
+        }
+        answers.forEach { (name, m) -> AppLog.write("update", "$name says ${m.optString("version")} (${m.optLong("code")})") }
+        return answers.maxBy { it.second.optLong("code") }.second
+    }
+
+    private fun readJson(url: String): JSONObject {
+        val connection = open(url)
+        try {
+            return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** update.json of the release GitHub's API names as the latest, by its own tag's address. */
+    private fun releaseManifestUrl(): String {
+        val connection = open(RELEASE_API)
+        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        try {
+            val tag = JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).getString("tag_name")
+            return "https://github.com/vishalpa8/Nearvolt/releases/download/$tag/update.json"
+        } finally {
+            connection.disconnect()
+        }
+    }
     private fun installedCode(): Long =
         context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
 
@@ -247,6 +292,7 @@ class Updater(private val activity: MainActivity, private val emit: (PlatformEve
 
     companion object {
         const val MANIFEST_URL = "https://github.com/vishalpa8/Nearvolt/releases/latest/download/update.json"
+        const val RELEASE_API = "https://api.github.com/repos/vishalpa8/Nearvolt/releases/latest"
 
         /** Long enough for the user to answer Android's confirmation, if it shows one. */
         private const val ANSWER_WAIT = 5 * 60_000L
