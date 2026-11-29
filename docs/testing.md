@@ -98,7 +98,7 @@ Start with a fresh install.
 | # | Steps | Expected |
 |---|---|---|
 | 1 | B opens Receive. | B shows its QR code, "Waiting for a sender" and hints for scan, tap and USB. There is no list of phones to pick from. |
-| 2 | Connect over USB (row 7). | Both screens show the same 4-digit code. B accepts; A shows "Connected". |
+| 2 | Connect over USB (row 7). | B is asked once to accept, with no code on either screen. B accepts; A shows "Connected". |
 | 3 | On A, tap Add files and pick some. Before they finish, add more. | One list of files, one row each: moving files have a bar, waiting ones say "waiting", finished ones "sent" (B: "received"), up to four moving at once. Hashes match. |
 | 3a | While a file is sending, disconnect on either phone. | Both screens say Disconnected and the unfinished rows say "Cancelled · not sent" (A) or "Cancelled · not received" (B), never a moving bar. The line below says how many files were not sent. |
 | 3b | On A, choose files on the Send screen, connect, send, disconnect, and go back to Send. | Nothing is selected any more: it says "Choose files" again. Connecting again does not resend the old files. |
@@ -108,7 +108,7 @@ Start with a fresh install.
 | 6a | As 6, but first choose files on A's Send page. | The files start sending as soon as A says Connected, with no "Add files" tap. |
 | 6b | On A, choose a way to connect, then keep B's screen on its accept prompt for 10 seconds before accepting. | A shows "Connecting…" or "Waiting for B to accept" with Cancel and no Add files. B is asked once. After accepting, A says Connected and shows Add files and Disconnect. |
 | 6c | Turn B's Wi-Fi off for 15 seconds while connected. | A shows "Link dropped · Reconnecting…" with Stop reconnecting and no Add files, then Connected again. |
-| 7 | B opens Receive, A opens Send › USB cable, then connect the phones with a cable. Answer Android's prompts ("Allow access", "Open Nearvolt"). | A connects by itself; both show the same code, as in 2. |
+| 7 | Open Nearvolt on both phones and connect them with a USB cable (any order). Answer Android's prompts ("Allow access", "Open Nearvolt"). | Within a few seconds each home screen shows "Connected to <phone> by USB cable" with Send files and Receive. On B tap Receive; on A tap Send files and pick files. B is asked once to accept (no code); on Accept the files go straight across. |
 | 8 | B closes Receive. | A's next connection attempt says B isn't reachable any more. |
 | 9 | B declines. | A shows "Connection failed" with "The receiver declined." |
 | 10 | While A and B are connected, try connecting from a third phone with B's QR code. | The third phone is turned away: "This phone is connected to another device." |

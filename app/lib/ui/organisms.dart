@@ -129,12 +129,11 @@ class _ReceivePromptState extends State<_ReceivePrompt> {
   Widget build(BuildContext context) {
     final request = widget.request;
     final text = Theme.of(context).textTheme;
-    final code = request.code;
     // Only the buttons answer; the back gesture must not decline by accident.
-    return PopScope(canPop: false, child: _sheet(context, request, text, code));
+    return PopScope(canPop: false, child: _sheet(context, request, text));
   }
 
-  Widget _sheet(BuildContext context, Request request, TextTheme text, String? code) {
+  Widget _sheet(BuildContext context, Request request, TextTheme text) {
     return SafeArea(
       child: SingleChildScrollView(
         // Room above the phone icon: with none, it sat right on the sheet's curved edge.
@@ -151,10 +150,6 @@ class _ReceivePromptState extends State<_ReceivePrompt> {
               style: text.bodyLarge?.copyWith(color: AppColors.textSecondary),
               textAlign: TextAlign.center,
             ),
-            if (code != null) ...[
-              const SizedBox(height: Space.l),
-              CodeBadge(code: code, caption: 'Check that the other phone shows the same code'),
-            ],
             const SizedBox(height: Space.l),
             Text(
               'Files are saved to Downloads › Nearvolt and checked as they arrive. '
@@ -535,6 +530,66 @@ class FileTile extends StatelessWidget {
   }
 }
 
+/// "Connected to (phone) by USB cable": the two things to do with it, right on the home screen.
+class CableCard extends StatelessWidget {
+  const CableCard({super.key, required this.name, required this.onSend, required this.onReceive});
+
+  final String name;
+  final VoidCallback onSend;
+  final VoidCallback onReceive;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.s, Space.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Icon(Icons.usb_rounded, size: 20, color: AppColors.accent),
+              ),
+              const SizedBox(width: Space.s),
+              Expanded(
+                child: Text(
+                  'Connected to $name by USB cable. Send files, or open Receive to get them.',
+                  style: text.bodyMedium,
+                ),
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(
+              spacing: Space.xs,
+              children: [
+                TextButton(
+                  onPressed: onReceive,
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact, minimumSize: const Size(0, 36)),
+                  child: const Text('Receive'),
+                ),
+                FilledButton(
+                  onPressed: onSend,
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsets.symmetric(horizontal: Space.l),
+                  ),
+                  child: const Text('Send files'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// "A new version is available": asks first, since an update closes the app for a moment.
 class UpdateOffer extends StatelessWidget {
   const UpdateOffer({super.key, required this.version, required this.onLater, required this.onUpdate});
@@ -771,29 +826,6 @@ class _UpdateCardState extends State<UpdateCard> {
             ),
         ],
       ),
-    );
-  }
-}
-
-/// The 4-digit code both devices show when they connect without a QR code or tap.
-class CodeBadge extends StatelessWidget {
-  const CodeBadge({super.key, required this.code, required this.caption});
-
-  final String code;
-  final String caption;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Column(
-      children: [
-        Text(
-          code.split('').join(' '),
-          style: text.displaySmall?.copyWith(fontFeatures: tabularFigures, color: AppColors.accent),
-        ),
-        const SizedBox(height: Space.xs),
-        Text(caption, style: text.bodySmall, textAlign: TextAlign.center),
-      ],
     );
   }
 }

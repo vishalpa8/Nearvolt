@@ -8,9 +8,8 @@ two devices.
 | Threat | Defense |
 |---|---|
 | Someone nearby intercepts or reads the transfer | TLS 1.3 encryption on every byte, over Wi-Fi and USB alike |
-| Someone nearby impersonates the receiver | With a QR code or NFC tap, the sender only accepts the certificate in the ticket. Over USB, both screens show a 4-digit code bound to both certificates, and the receiver's user accepts only when they match |
-| A device in the middle tries to make the two codes match | The sender commits to its random nonce before seeing the receiver's, so the codes can't be steered; each attempt has a 1 in 10,000 chance and needs the user to accept |
-| Someone nearby pushes files to you | The receiver's user accepts each connection, comparing the code when there is one. Only a phone held against yours connects without asking. While one phone is connected, every other is turned away |
+| Someone nearby impersonates the receiver | With a QR code or NFC tap, the sender only accepts the certificate in the ticket. Over USB the cable is the pairing: only someone holding both phones can plug it in, and the receiver's user has to accept the connection |
+| Someone nearby pushes files to you | The receiver's user accepts each connection. Only a phone held against yours connects without asking. While one phone is connected, every other is turned away |
 | Brute-forcing the pairing secret | 128-bit secret, constant-time comparison, failed handshakes are ignored and limited to 32 at once, so they can't end Receive |
 | A malicious sender writes outside the download folder | Every path is cleaned: `..`, absolute paths, drive letters, `\`, reserved names and control characters are rejected or replaced |
 | A malicious sender fills the storage | The offer's total size is checked against free space before anything is written |
@@ -30,9 +29,9 @@ two devices.
     centimetres. Scanning or tapping is the consent, so neither asks the
     receiver's user again. The trade-off: anyone who can photograph the QR code
     while it is on screen can connect, so keep it from view of strangers.
-  - A phone on a USB cable has no secret, so both screens show a
-    4-digit code and the receiver's user compares it while accepting. The sender has
-    no second confirmation.
+  - A phone on a USB cable has no secret. The receiver's user is asked once to accept,
+    and nothing else is shown or compared: a cable needs physical access to both phones.
+    (The protocol still has a code handshake for such connections; the app doesn't show it.)
 - Nothing advertises the receiver over the network or Bluetooth any more, so a
   stranger can't list it. The Wi-Fi Direct group's name and password are only in
   the QR code and the NFC tap, never broadcast. Tickets leave out mobile-data

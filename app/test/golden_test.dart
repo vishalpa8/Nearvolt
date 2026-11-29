@@ -85,6 +85,13 @@ void main() {
     await shoot('updating');
   });
 
+  testWidgets('cable', (tester) async {
+    await phone(tester, NearvoltApp(engine: engine, profile: profile));
+    engine.usb.add(const Peer(id: 'usb', name: 'Samsung S25', kind: DeviceKind.phone, link: 'USB cable'));
+    await tester.pumpAndSettle();
+    await shoot('cable');
+  });
+
   testWidgets('send', (tester) async {
     await phone(tester, NearvoltApp(engine: engine, profile: profile));
     await go(tester, 'Send');
@@ -112,11 +119,7 @@ void main() {
   );
 
   for (final (name, c, sending) in [
-    (
-      'code',
-      const Connection(phase: LinkPhase.waiting, peer: "Rahul's Pixel 9", link: 'Same Wi-Fi', code: '4821'),
-      true,
-    ),
+    ('waiting', const Connection(phase: LinkPhase.waiting, peer: "Rahul's Pixel 9", link: 'Same Wi-Fi'), true),
     ('connected', _connected, true),
     ('sending', _connected.copyWith(batches: _batches, progress: _half), true),
     ('reconnecting', _connected.copyWith(phase: LinkPhase.reconnecting, batches: _batches, progress: _half), true),
@@ -196,7 +199,7 @@ void main() {
           ticket: _ticket,
           phase: LinkPhase.waiting,
           peer: "Rahul's Pixel 9",
-          request: Request(id: 1, from: "Rahul's Pixel 9", code: '4821'),
+          request: Request(id: 1, from: "Rahul's Pixel 9"),
         ),
       );
     await tester.pumpAndSettle();

@@ -37,6 +37,9 @@ class Usb(private val context: Context, private val emit: (PlatformEvent) -> Uni
     @Volatile
     private var link: Pump? = null
 
+    /** Devices already asked about or switched, so the same cable isn't asked about every moment. */
+    private val tried = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     /** The other phone's name, learned before it reappears in accessory mode. */
     @Volatile
     private var peerName: String? = null
@@ -45,8 +48,13 @@ class Usb(private val context: Context, private val emit: (PlatformEvent) -> Uni
         override fun onReceive(context: Context, intent: Intent) = handle(intent)
     }
 
-    /** Starts noticing cables, including one already plugged in. */
+    /**
+     * Starts noticing cables. A cable plugged in later is not announced to an app that is already
+     * running (Android tells only the screen named in the manifest), so what is plugged in is
+     * looked at again every moment, and each phone found is asked about once.
+     */
     fun watch() {
+        guarded { scan() }
         if (watching) return
         watching = true
         val filter = IntentFilter().apply {
@@ -56,10 +64,23 @@ class Usb(private val context: Context, private val emit: (PlatformEvent) -> Uni
             addAction(PERMISSION)
         }
         ContextCompat.registerReceiver(context, events, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        guarded {
-            manager.accessoryList?.forEach(::onAccessory)
-            manager.deviceList.values.forEach { onDevice(it, ask = true) }
+        thread(name = "usb-watch", isDaemon = true) {
+            while (watching) {
+                Thread.sleep(SCAN_EVERY_MS)
+                if (watching && link == null) guarded { scan() }
+            }
         }
+    }
+
+    /** Looks at what is plugged in right now. */
+    private fun scan() {
+        val devices = manager.deviceList.values
+        // A device that has gone, or a cable that was replugged, is looked at afresh.
+        val names = devices.map { it.deviceName }.toSet()
+        tried.removeIf { it != ASK_ACCESSORY && it.substringAfter(':') !in names }
+        if (manager.accessoryList.isNullOrEmpty()) tried.remove(ASK_ACCESSORY)
+        manager.accessoryList?.forEach(::onAccessory)
+        devices.forEach { onDevice(it, ask = true) }
     }
 
     fun close() {
@@ -88,7 +109,13 @@ class Usb(private val context: Context, private val emit: (PlatformEvent) -> Uni
     /** This phone is the accessory: the other phone switched it over. */
     private fun onAccessory(accessory: UsbAccessory) {
         if (link != null || accessory.manufacturer != IDENTITY[0] || accessory.model != IDENTITY[1]) return
-        if (!manager.hasPermission(accessory)) return manager.requestPermission(accessory, permissionIntent())
+        if (!manager.hasPermission(accessory)) {
+            if (tried.add(ASK_ACCESSORY)) {
+                AppLog.write("usb", "the other phone switched this one to accessory mode; asking Android for access")
+                manager.requestPermission(accessory, permissionIntent())
+            }
+            return
+        }
         val file = manager.openAccessory(accessory) ?: return
         val input = FileInputStream(file.fileDescriptor)
         val output = FileOutputStream(file.fileDescriptor)
@@ -115,9 +142,15 @@ class Usb(private val context: Context, private val emit: (PlatformEvent) -> Uni
         val accessory = device.vendorId == GOOGLE && device.productId in ACCESSORY_PRODUCTS
         if (!accessory && !looksLikePhone(device)) return
         if (!manager.hasPermission(device)) {
-            if (ask || !accessory) manager.requestPermission(device, permissionIntent())
+            // Asked once: Android keeps one question on screen, and repeating it only stacks them.
+            if ((ask || !accessory) && tried.add("ask:${device.deviceName}")) {
+                AppLog.write("usb", "found ${device.productName ?: "a device"} on the cable; asking Android for access")
+                manager.requestPermission(device, permissionIntent())
+            }
             return
         }
+        if (!tried.add("open:${device.deviceName}")) return
+        AppLog.write("usb", "${device.productName ?: "a device"}: ${if (accessory) "opening the cable" else "switching it to accessory mode"}")
         if (accessory) openAccessory(device) else thread(name = "usb-switch") { guarded { switchToAccessory(device) } }
     }
 
@@ -254,6 +287,8 @@ class Usb(private val context: Context, private val emit: (PlatformEvent) -> Uni
 
     private companion object {
         const val PERMISSION = "app.nearvolt.USB_PERMISSION"
+        const val SCAN_EVERY_MS = 1_500L
+        const val ASK_ACCESSORY = "ask:accessory"
         const val ACCESSORY = "accessory"
 
         /** Manufacturer, model, description, version, URI and serial. Android shows the URI when the other phone lacks the app. */

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart';
+import '../engine/messages.dart';
 import '../engine/models.dart';
 import '../theme.dart';
 import '../ui/molecules.dart';
@@ -39,6 +40,10 @@ class _HomePageState extends State<HomePage> {
 
   Timer? _timer;
 
+  /// The phone at the other end of a USB cable, while one is connected.
+  Peer? _cable;
+  StreamSubscription<Peer?>? _cableUpdates;
+
   /// How soon after opening the app, and then how often, it looks for a new version.
   static const firstCheck = Duration(seconds: 6);
   static const checkEvery = Duration(hours: 6);
@@ -47,11 +52,16 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _timer = Timer(firstCheck, _backgroundCheck);
+    // A cable can be plugged in at any time, so it is noticed from the home screen.
+    _cableUpdates = widget.engine.usbPeer().listen((peer) {
+      if (mounted) setState(() => _cable = peer);
+    });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _cableUpdates?.cancel();
     super.dispose();
   }
 
@@ -71,6 +81,18 @@ class _HomePageState extends State<HomePage> {
 
   /// Whether the card running now should ask first; false after an offer the user accepted.
   var _ask = true;
+
+  /// Picks files, then sends them straight over the cable. The other phone is asked once, and
+  /// only to accept: there is no code to compare and nothing else to confirm.
+  Future<void> _sendOverCable(Peer peer) async {
+    final kind = await showPickMenu(context);
+    if (kind == null || !mounted) return;
+    final picked = await pickSelection(context, widget.engine, kind);
+    if (picked == null || !mounted) return;
+    if (picked.skipped > 0) showNote(context, leftOut(picked.skipped));
+    if (picked.files.isEmpty) return;
+    await openConnection(context, widget.engine, peer, files: picked);
+  }
 
   void _update({bool ask = true}) => setState(() {
     _offered = null;
@@ -159,6 +181,14 @@ class _HomePageState extends State<HomePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_cable case final peer?) ...[
+          const SizedBox(height: Space.l),
+          CableCard(
+            name: peer.name,
+            onSend: () => _sendOverCable(peer),
+            onReceive: () => _open(ReceivePage(engine: engine, profile: profile)),
+          ),
+        ],
         if (_offered case final version?) ...[
           const SizedBox(height: Space.l),
           UpdateOffer(

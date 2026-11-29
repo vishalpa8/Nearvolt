@@ -519,7 +519,7 @@ class _Live {
       rust.EventKind.request => s.copyWith(
         phase: LinkPhase.waiting,
         peer: e.text,
-        request: Request(id: e.requestId, from: e.text ?? 'A nearby phone', code: e.code),
+        request: Request(id: e.requestId, from: e.text ?? 'A nearby phone'),
       ),
       // The phone that was asking left; the question no longer applies.
       rust.EventKind.requestWithdrawn =>
@@ -527,7 +527,8 @@ class _Live {
       rust.EventKind.note => s,
       rust.EventKind.listing => _listed(s, e),
       rust.EventKind.files => _files(s, e),
-      rust.EventKind.code => s.copyWith(phase: LinkPhase.waiting, code: e.code),
+      // The other phone is deciding; nothing for this person to compare.
+      rust.EventKind.code => s.copyWith(phase: LinkPhase.waiting),
       rust.EventKind.waiting => s.copyWith(phase: LinkPhase.waiting),
       rust.EventKind.connected => _connected(s, e),
       rust.EventKind.started => _start(s, e),

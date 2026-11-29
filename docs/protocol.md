@@ -21,8 +21,9 @@ adds `skip`, `cancel.kind` and `welcome.version` and still works with version 5.
   No certificate authorities are used.
 - With a **private ticket** (QR code or NFC tap) the sender pins the receiver's
   certificate: the BLAKE3 hash of its DER encoding must equal the fingerprint in
-  the ticket. Without one (USB), both devices confirm a 4-digit
-  code instead.
+  the ticket. Without one (USB), the connection pairs by a 4-digit code handshake instead; the app
+  no longer shows that code, because the cable is the pairing and the receiver accepts.
+  Version 6 phones still do the handshake, so nothing on the wire changed.
 - A connection uses one **control stream** and several **data streams** (8 by
   default). Parallel streams spread encryption over CPU cores and let the
   kernel's TCP offloads carry the bulk of the work.

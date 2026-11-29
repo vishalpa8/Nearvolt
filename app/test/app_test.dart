@@ -253,10 +253,9 @@ void main() {
     expect(find.text('Sending to'), findsOneWidget);
     expect(engine.tapped.hasListener, isFalse, reason: 'no listening for taps while connected');
 
-    engine.sending!.add(const Connection(phase: LinkPhase.waiting, peer: rahulName, code: '4821'));
+    engine.sending!.add(const Connection(phase: LinkPhase.waiting, peer: rahulName));
     await tester.pumpAndSettle();
-    expect(find.text('4 8 2 1'), findsOneWidget);
-    expect(find.text("Waiting for $rahulName to accept"), findsOneWidget);
+    expect(find.text("Waiting for $rahulName to accept on their phone."), findsOneWidget);
 
     engine.sending!.add(connected);
     await tester.pumpAndSettle();
@@ -325,11 +324,11 @@ void main() {
     await go(tester, 'Tap phones');
     engine.tapped.add(rahul.ticket!);
     await tester.pumpAndSettle();
-    engine.sending!.add(connected.copyWith(code: '4821'));
+    engine.sending!.add(connected);
     await tester.pumpAndSettle();
   }
 
-  testWidgets('a code is shown while the receiver decides, then files go with no second check', (tester) async {
+  testWidgets('once the receiver accepts, files go at once with no code and no second check', (tester) async {
     await connectByCode(tester);
     // The receiver accepted: the sender goes straight on, with nothing more to tap.
     expect(find.text('It matches'), findsNothing);
@@ -635,6 +634,59 @@ void main() {
     expect(engine.tapped.hasListener, isFalse);
   });
 
+  group('a USB cable', () {
+    const cable = Peer(id: 'usb', name: 'Samsung S25', kind: DeviceKind.phone, link: 'USB cable');
+
+    testWidgets('is noticed on the home screen, with Send files and Receive right there', (tester) async {
+      await open(tester);
+      expect(find.textContaining('USB cable'), findsNothing);
+
+      engine.usb.add(cable);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Connected to Samsung S25 by USB cable. Send files, or open Receive to get them.'),
+        findsOneWidget,
+      );
+      expect(find.text('Send files'), findsOneWidget);
+      expect(find.text('Receive'), findsNWidgets(2), reason: 'the card and the big button');
+
+      engine.usb.add(null);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('by USB cable'), findsNothing, reason: 'unplugged');
+    });
+
+    testWidgets('Send files picks files and sends them over the cable, with nothing to confirm first', (tester) async {
+      await open(tester);
+      engine.usb.add(cable);
+      await tester.pumpAndSettle();
+
+      await go(tester, 'Send files');
+      await go(tester, 'Files');
+      await tester.pumpAndSettle();
+      expect(engine.connectedTo?.id, 'usb');
+      expect(find.text('Sending to'), findsOneWidget);
+
+      engine.sending!.add(const Connection(phase: LinkPhase.waiting, peer: 'Samsung S25'));
+      await tester.pumpAndSettle();
+      expect(find.text('Waiting for Samsung S25 to accept on their phone.'), findsOneWidget);
+      expect(find.textContaining('code'), findsNothing);
+
+      engine.sending!.add(const Connection(phase: LinkPhase.connected, peer: 'Samsung S25'));
+      await tester.pumpAndSettle();
+      expect(engine.queued, [album], reason: 'the chosen files go as soon as the other phone accepts');
+    });
+
+    testWidgets('Receive from the card opens Receive', (tester) async {
+      await open(tester);
+      engine.usb.add(cable);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Receive'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(engine.receiveSessions, 1);
+    });
+  });
+
   testWidgets('a USB cable connects as soon as the other phone answers', (tester) async {
     await openMethod(tester, 'USB cable');
     expect(engine.prepared, [Purpose.usb]);
@@ -805,7 +857,7 @@ void main() {
     expect(find.text('Disconnect'), findsNothing);
     expect(find.text('Add files'), findsNothing);
 
-    engine.sending!.add(const Connection(phase: LinkPhase.waiting, peer: rahulName, code: '4821'));
+    engine.sending!.add(const Connection(phase: LinkPhase.waiting, peer: rahulName));
     await tester.pumpAndSettle();
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.text('Add files'), findsNothing);
@@ -835,7 +887,7 @@ void main() {
       ticket: 'NV1ABC',
       phase: LinkPhase.waiting,
       peer: rahulName,
-      request: Request(id: 3, from: rahulName, code: '4821'),
+      request: Request(id: 3, from: rahulName),
     );
     engine.receiving!.add(asking);
     await tester.pumpAndSettle();
@@ -865,12 +917,12 @@ void main() {
       waiting.copyWith(
         phase: LinkPhase.waiting,
         peer: rahulName,
-        request: const Request(id: 7, from: rahulName, code: '4821'),
+        request: const Request(id: 7, from: rahulName),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('wants to connect and send you files'), findsOneWidget);
-    expect(find.text('4 8 2 1'), findsOneWidget);
+    expect(find.text('Check that the other phone shows the same code'), findsNothing, reason: 'only asked to accept');
 
     await tester.tap(find.text('Accept'));
     await tester.pumpAndSettle();

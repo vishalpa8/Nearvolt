@@ -302,9 +302,6 @@ class _ConnectionPageState extends State<ConnectionPage> {
   Widget _middle(BuildContext context, Connection c) {
     final text = Theme.of(context).textTheme;
     final p = c.progress;
-    if (c.phase == LinkPhase.waiting && c.code != null) {
-      return CodeBadge(code: c.code!, caption: 'Check that ${c.peer} shows the same code, then accept there');
-    }
     if (p != null && c.open) {
       return TransferSummary(
         progress: p,

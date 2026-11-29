@@ -52,7 +52,7 @@ ticket (or a USB stream) and the engine takes over.
 |---|---|---|
 | QR code | The sender scans the receiver's private ticket with Google's code scanner | Secret in the ticket; the receiver accepts once |
 | NFC tap | The receiver's phone acts as an NFC card (host card emulation) serving its tap ticket | Its own secret; the tap is the consent, no prompt |
-| USB cable | Android Open Accessory, with streams multiplexed by yamux | 4-digit code |
+| USB cable | Android Open Accessory, with streams multiplexed by yamux; the home screen notices the cable by looking every 1.5 s | The cable; the receiver accepts once |
 
 When Receive opens, the receiver creates a Wi-Fi Direct group (on the router's
 channel when Wi-Fi Direct may use it), and the ticket carries its name,

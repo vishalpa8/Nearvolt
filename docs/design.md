@@ -98,8 +98,8 @@ Golden screenshots of each one are in [app/test/goldens](../app/test/goldens).
    works the same, and Scan code asks before the camera opens.
 5. **Receive.** A large QR code, the name others see, and the ways to connect.
 6. **Receive prompt.** One sheet, "Rahul's Pixel 9 wants to connect and send you
-   files", with the 4-digit code when there is one, and Accept and Decline.
-   Asked once per connection, and never after a scan or a tap.
+   files", with Accept and Decline, and nothing to compare or type. Asked once per
+   connection, and never after a scan or a tap.
 7. **Connection.** Both phones: who they're connected to and how, one small card with
    percent, speed, time left, a bar and "N of M files done · K moving at once", then
    "Files" with a red outlined **Cancel** button and one row per file. Up to four files
@@ -110,10 +110,9 @@ Golden screenshots of each one are in [app/test/goldens](../app/test/goldens).
    (files already sent stay). Both ask first, nothing else is affected, and either phone
    can do either. The notification says the
    same thing on both phones (Sending to / Receiving from, files and bytes, and at the end
-   Sent or Received N files). While the receiver decides it
-   shows the 4-digit code to compare (after a scan it says it is waiting for the other
-   phone to accept). The sender has no code to confirm: comparing it on the receiver,
-   when accepting, is the one check. "Connected" appears only once the other
+   Sent or Received N files). While the receiver decides the
+   sender says it is waiting for the other phone to accept; there is no code to check, the
+   receiver's Accept is the one consent. "Connected" appears only once the other
    phone has accepted. Until then, and while reconnecting, the screen offers
    Cancel (or Stop reconnecting) and no Add files. Once connected, the sender's
    "Add files" asks Files or Folder and queues them; "Disconnect" on either

@@ -183,7 +183,7 @@ class Progress {
 enum LinkPhase {
   connecting,
 
-  /// The receiver is deciding; the sender may show a code to compare.
+  /// The receiver is deciding whether to accept.
   waiting,
   connected,
   reconnecting,
@@ -202,15 +202,12 @@ enum SetupProblem {
 
 /// A phone asking to connect, on the receiving side.
 class Request {
-  const Request({required this.id, required this.from, this.code});
+  const Request({required this.id, required this.from});
 
   /// Tells requests apart, so an answer reaches the question the user was shown.
   final int id;
 
   final String from;
-
-  /// Shown when the phones paired without a QR code or tap; both screens match.
-  final String? code;
 }
 
 /// One connection, as the UI shows it. Every change arrives as a new snapshot.
@@ -219,7 +216,6 @@ class Connection {
     this.phase = LinkPhase.connecting,
     this.peer = '',
     this.link = '',
-    this.code,
     this.request,
     this.ticket,
     this.batches = const [],
@@ -239,9 +235,6 @@ class Connection {
 
   /// How the phones are linked, for example "Same Wi-Fi".
   final String link;
-
-  /// Sender: the code to compare while the receiver decides.
-  final String? code;
 
   /// Receiver: a phone asking to connect.
   final Request? request;
@@ -271,8 +264,6 @@ class Connection {
     String? error,
     bool? endedByPeer,
     List<SetupProblem>? problems,
-    bool keepCode = true,
-    String? code,
     bool keepRequest = true,
     Request? request,
     bool keepProgress = true,
@@ -280,7 +271,6 @@ class Connection {
     phase: phase ?? this.phase,
     peer: peer ?? this.peer,
     link: link ?? this.link,
-    code: code ?? (keepCode ? this.code : null),
     request: request ?? (keepRequest ? this.request : null),
     ticket: ticket ?? this.ticket,
     batches: batches ?? this.batches,
