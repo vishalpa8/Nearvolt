@@ -331,8 +331,10 @@ struct Job {
     manifest: Arc<Manifest>,
 }
 
-/// How many files move at the same time.
-const FILES_AT_ONCE: usize = 4;
+/// How many files move at the same time. Two: each file is cut into chunks that use every stream,
+/// and the two take turns, so the link stays full while the next file starts and a small file
+/// isn't kept waiting behind a big one.
+const FILES_AT_ONCE: usize = 2;
 
 /// Puts the chunks of many files in the order they are sent: the first window files
 /// take turns, and as one runs out the next file joins. Each file's own chunks stay in order.

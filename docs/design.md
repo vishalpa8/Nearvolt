@@ -112,8 +112,8 @@ Golden screenshots of each one are in [app/test/goldens](../app/test/goldens).
    connection, and never after a scan or a tap.
 7. **Connection.** Both phones: who they're connected to and how, one small card with
    percent, speed, time left, a bar and "N of M files done · K moving at once", then
-   "Files" with a red outlined **Cancel** button and one row per file. Up to four files
-   move at the same time, each with its own bar; the rest wait. A tick marks a finished
+   "Files" with a red outlined **Cancel** button and one row per file. Two files move at a
+   time and share the link's speed, each with its own bar; the rest wait. A tick marks a finished
    file. A long list shows the files around the ones moving, with how many are done above
    and waiting below. A waiting or moving file has a cross to leave out just that file;
    it goes once the file is through. **Cancel** stops every file that isn't through yet

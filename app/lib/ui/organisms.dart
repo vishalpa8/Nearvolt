@@ -32,7 +32,7 @@ class TransferSummary extends StatelessWidget {
     ].join(' · ');
     final files = [
       '${formatCount(p.doneFiles)} of ${formatCount(p.totalFiles)} files done',
-      if (moving > 0) '$moving moving at once',
+      if (moving > 1) '$moving moving at once',
     ].join(' · ');
     return Panel(
       padding: const EdgeInsets.all(Space.l),

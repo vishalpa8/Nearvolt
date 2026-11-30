@@ -99,7 +99,7 @@ Start with a fresh install.
 |---|---|---|
 | 1 | B opens Receive. | B shows its QR code, "Waiting for a sender" and hints for scan, tap and USB. There is no list of phones to pick from. |
 | 2 | Connect over USB (row 7). | B is asked once to accept, with no code on either screen. B accepts; A shows "Connected". |
-| 3 | On A, tap Add files and pick some. Before they finish, add more. | One list of files, one row each: moving files have a bar, waiting ones say "waiting", finished ones "sent" (B: "received"), up to four moving at once. Hashes match. |
+| 3 | On A, tap Add files and pick some. Before they finish, add more. | One list of files, one row each: moving files have a bar, waiting ones say "waiting", finished ones "sent" (B: "received"), two moving at a time. Hashes match. |
 | 3a | While a file is sending, disconnect on either phone. | Both screens say Disconnected and the unfinished rows say "Cancelled · not sent" (A) or "Cancelled · not received" (B), never a moving bar. The line below says how many files were not sent. |
 | 3b | On A, choose files on the Send screen, connect, send, disconnect, and go back to Send. | Nothing is selected any more: it says "Choose files" again. Connecting again does not resend the old files. |
 | 4 | Both with Wi-Fi on but not connected to the same network (or none). B opens Receive. | Scanning or tapping joins B's Wi-Fi Direct group with no pop-up; then as in 3. |
@@ -118,7 +118,7 @@ Start with a fresh install.
 | 11c | With B's Receive prompt showing, have A cancel (Back). | The prompt closes by itself on B and says "A cancelled."; tapping nothing leaves B ready for the next phone. |
 | 11d | With B's prompt showing for A, start a second phone C connecting to B. | C is told B is connected to another phone; B's prompt for A is unchanged, and Accept connects A, not C. |
 | 11e | Run a port scanner, or open the receiver's port in a browser many times, while connected. | The transfer and Receive carry on; the log shows "N unknown connection attempts were ignored". |
-| 12a | Send several files, one large. While they move, look at A's Send screen and B's Receive screen. | Both show one list of the same files by name; up to four moving at once each with a bar and `x MB of y MB`; finished ones have a tick; waiting ones say "waiting". |
+| 12a | Send several files, one large. While they move, look at A's Send screen and B's Receive screen. | Both show one list of the same files by name; the two moving have a bar and `x MB of y MB`; finished ones have a tick; waiting ones say "waiting". |
 | 12b | On A, tap the cross on the large file and confirm Skip file. | On both phones the file shows `Cancelled · not sent` (B: `not received`); the other files finish. B's folder has no part of the cancelled file. |
 | 12c | Same, but tap the cross on B. | The same result: only that file is left out, on both phones. |
 | 12d | Send a big selection (or add files twice) and tap Cancel, top right of the list, then confirm. Do it from B as well. | Every file not through yet says `Cancelled · not sent` (B: `not received`) on both phones; files already sent stay; nothing is left half-written. |
