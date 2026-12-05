@@ -9,9 +9,9 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use flutter_rust_bridge::frb;
 use futures::FutureExt;
+use nearvolt_core::pdf::{self, PdfProblem};
 use nearvolt_core::protocol::{FileEntry, SKIP_VERSION};
 use nearvolt_core::transfer as core_kind;
-use nearvolt_core::pdf::{self, PdfProblem};
 use nearvolt_core::util::AbortOnDrop;
 use nearvolt_core::{
     connect as connect_peer, plan_batches, Approver, Command, Event, EventSender, FileSet, Identity, Link, MuxLink,

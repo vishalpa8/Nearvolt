@@ -113,13 +113,14 @@ pub fn unlock_bytes(source: impl Read, password: &str) -> Result<Vec<u8>, PdfPro
     if !bytes.starts_with(b"%PDF-") && load(&bytes).is_err() {
         return Err(PdfProblem::NotPdf);
     }
-    let mut doc = Document::load_mem_with_options(&bytes, lopdf::LoadOptions::with_password(password)).map_err(|_| {
-        if looks_encrypted(&bytes) {
-            PdfProblem::WrongPassword
-        } else {
-            PdfProblem::NotPdf
-        }
-    })?;
+    let mut doc =
+        Document::load_mem_with_options(&bytes, lopdf::LoadOptions::with_password(password)).map_err(|_| {
+            if looks_encrypted(&bytes) {
+                PdfProblem::WrongPassword
+            } else {
+                PdfProblem::NotPdf
+            }
+        })?;
     // A PDF opened without a password was never locked.
     if Document::load_mem(&bytes).map(|d| !d.is_encrypted()).unwrap_or(false) {
         return Err(PdfProblem::NotLocked);
