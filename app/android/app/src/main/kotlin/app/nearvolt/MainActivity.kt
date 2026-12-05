@@ -13,6 +13,7 @@ import kotlin.coroutines.resume
 class MainActivity : FlutterFragmentActivity() {
     // Activity result launchers must be registered before the activity starts.
     val pickFiles = ResultLauncher(this, ActivityResultContracts.OpenMultipleDocuments())
+    val pickPdf = ResultLauncher(this, ActivityResultContracts.OpenDocument())
     val pickFolder = ResultLauncher(this, ActivityResultContracts.OpenDocumentTree())
     val permissions = ResultLauncher(this, ActivityResultContracts.RequestMultiplePermissions())
     val settings = ResultLauncher(this, ActivityResultContracts.StartActivityForResult())

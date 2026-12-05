@@ -27,9 +27,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException dco_decode_AnyhowException(dynamic raw);
 
   @protected
-  RustStreamSink<TransferEvent> dco_decode_StreamSink_transfer_event_Sse(
-    dynamic raw,
-  );
+  RustStreamSink<TransferEvent> dco_decode_StreamSink_transfer_event_Sse(dynamic raw);
 
   @protected
   String dco_decode_String(dynamic raw);
@@ -42,6 +40,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  PdfIssue dco_decode_box_autoadd_pdf_issue(dynamic raw);
 
   @protected
   WifiInfo dco_decode_box_autoadd_wifi_info(dynamic raw);
@@ -89,7 +90,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
   @protected
+  PdfIssue? dco_decode_opt_box_autoadd_pdf_issue(dynamic raw);
+
+  @protected
   WifiInfo? dco_decode_opt_box_autoadd_wifi_info(dynamic raw);
+
+  @protected
+  PdfCheck dco_decode_pdf_check(dynamic raw);
+
+  @protected
+  PdfDone dco_decode_pdf_done(dynamic raw);
+
+  @protected
+  PdfIssue dco_decode_pdf_issue(dynamic raw);
 
   @protected
   ReceiveTickets dco_decode_receive_tickets(dynamic raw);
@@ -122,9 +135,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
-  RustStreamSink<TransferEvent> sse_decode_StreamSink_transfer_event_Sse(
-    SseDeserializer deserializer,
-  );
+  RustStreamSink<TransferEvent> sse_decode_StreamSink_transfer_event_Sse(SseDeserializer deserializer);
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
@@ -137,6 +148,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  PdfIssue sse_decode_box_autoadd_pdf_issue(SseDeserializer deserializer);
 
   @protected
   WifiInfo sse_decode_box_autoadd_wifi_info(SseDeserializer deserializer);
@@ -178,15 +192,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
-  FailureKind? sse_decode_opt_box_autoadd_failure_kind(
-    SseDeserializer deserializer,
-  );
+  FailureKind? sse_decode_opt_box_autoadd_failure_kind(SseDeserializer deserializer);
 
   @protected
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
+  PdfIssue? sse_decode_opt_box_autoadd_pdf_issue(SseDeserializer deserializer);
+
+  @protected
   WifiInfo? sse_decode_opt_box_autoadd_wifi_info(SseDeserializer deserializer);
+
+  @protected
+  PdfCheck sse_decode_pdf_check(SseDeserializer deserializer);
+
+  @protected
+  PdfDone sse_decode_pdf_done(SseDeserializer deserializer);
+
+  @protected
+  PdfIssue sse_decode_pdf_issue(SseDeserializer deserializer);
 
   @protected
   ReceiveTickets sse_decode_receive_tickets(SseDeserializer deserializer);
@@ -216,16 +240,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   WifiInfo sse_decode_wifi_info(SseDeserializer deserializer);
 
   @protected
-  void sse_encode_AnyhowException(
-    AnyhowException self,
-    SseSerializer serializer,
-  );
+  void sse_encode_AnyhowException(AnyhowException self, SseSerializer serializer);
 
   @protected
-  void sse_encode_StreamSink_transfer_event_Sse(
-    RustStreamSink<TransferEvent> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_StreamSink_transfer_event_Sse(RustStreamSink<TransferEvent> self, SseSerializer serializer);
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
@@ -234,22 +252,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_failure_kind(
-    FailureKind self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_failure_kind(FailureKind self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_i_64(
-    PlatformInt64 self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_wifi_info(
-    WifiInfo self,
-    SseSerializer serializer,
-  );
+  void sse_encode_box_autoadd_pdf_issue(PdfIssue self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_wifi_info(WifiInfo self, SseSerializer serializer);
 
   @protected
   void sse_encode_event_kind(EventKind self, SseSerializer serializer);
@@ -267,34 +279,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_file_bytes(
-    List<FileBytes> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_file_bytes(List<FileBytes> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_listed_file(
-    List<ListedFile> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_listed_file(List<ListedFile> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_prim_u_32_strict(
-    Uint32List self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_prim_u_32_strict(Uint32List self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_prim_u_8_strict(
-    Uint8List self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_source_file(
-    List<SourceFile> self,
-    SseSerializer serializer,
-  );
+  void sse_encode_list_source_file(List<SourceFile> self, SseSerializer serializer);
 
   @protected
   void sse_encode_listed_file(ListedFile self, SseSerializer serializer);
@@ -303,28 +300,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_failure_kind(
-    FailureKind? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_failure_kind(FailureKind? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_i_64(
-    PlatformInt64? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_i_64(PlatformInt64? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_wifi_info(
-    WifiInfo? self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_pdf_issue(PdfIssue? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_receive_tickets(
-    ReceiveTickets self,
-    SseSerializer serializer,
-  );
+  void sse_encode_opt_box_autoadd_wifi_info(WifiInfo? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pdf_check(PdfCheck self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pdf_done(PdfDone self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pdf_issue(PdfIssue self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_receive_tickets(ReceiveTickets self, SseSerializer serializer);
 
   @protected
   void sse_encode_source_file(SourceFile self, SseSerializer serializer);

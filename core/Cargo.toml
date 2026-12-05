@@ -12,6 +12,7 @@ blake3 = "1"
 data-encoding = "2"
 futures = "0.3"
 if-addrs = "0.13"
+lopdf = { version = "0.48", default-features = false }
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring"] }
 ring = "0.17"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging"] }

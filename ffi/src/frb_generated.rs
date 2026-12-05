@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1293025340;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1720536352;
 
 // Section: executor
 
@@ -264,6 +264,72 @@ fn wire__crate__api__init_app_impl(
                     let output_ok = Ok::<_, ()>({
                         crate::api::init_app();
                     })?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__pdf_check_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "pdf_check",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_source_token = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::pdf_check(api_source_token))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__pdf_protect_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "pdf_protect",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_source_token = <i64>::sse_decode(&mut deserializer);
+            let api_name = <String>::sse_decode(&mut deserializer);
+            let api_password = <String>::sse_decode(&mut deserializer);
+            let api_dest_dir = <String>::sse_decode(&mut deserializer);
+            let api_lock = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::pdf_protect(
+                        api_source_token,
+                        api_name,
+                        api_password,
+                        api_dest_dir,
+                        api_lock,
+                    ))?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -667,6 +733,17 @@ impl SseDecode for Option<i64> {
     }
 }
 
+impl SseDecode for Option<crate::api::PdfIssue> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::PdfIssue>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::api::WifiInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -675,6 +752,40 @@ impl SseDecode for Option<crate::api::WifiInfo> {
         } else {
             return None;
         }
+    }
+}
+
+impl SseDecode for crate::api::PdfCheck {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_locked = <bool>::sse_decode(deserializer);
+        let mut var_issue = <Option<crate::api::PdfIssue>>::sse_decode(deserializer);
+        return crate::api::PdfCheck { locked: var_locked, issue: var_issue };
+    }
+}
+
+impl SseDecode for crate::api::PdfDone {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_saved = <Option<String>>::sse_decode(deserializer);
+        let mut var_issue = <Option<crate::api::PdfIssue>>::sse_decode(deserializer);
+        return crate::api::PdfDone { saved: var_saved, issue: var_issue };
+    }
+}
+
+impl SseDecode for crate::api::PdfIssue {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::PdfIssue::NotPdf,
+            1 => crate::api::PdfIssue::TooBig,
+            2 => crate::api::PdfIssue::WrongPassword,
+            3 => crate::api::PdfIssue::AlreadyLocked,
+            4 => crate::api::PdfIssue::NotLocked,
+            5 => crate::api::PdfIssue::Unreadable,
+            _ => unreachable!("Invalid variant for PdfIssue: {}", inner),
+        };
     }
 }
 
@@ -798,7 +909,9 @@ fn pde_ffi_dispatcher_primary_impl(
         4 => wire__crate__api__connect_impl(port, ptr, rust_vec_len, data_len),
         5 => wire__crate__api__connect_usb_impl(port, ptr, rust_vec_len, data_len),
         8 => wire__crate__api__init_app_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__receive_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__pdf_check_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__pdf_protect_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__receive_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -816,12 +929,12 @@ fn pde_ffi_dispatcher_sync_impl(
         3 => wire__crate__api__cancel_batch_impl(ptr, rust_vec_len, data_len),
         6 => wire__crate__api__disconnect_impl(ptr, rust_vec_len, data_len),
         7 => wire__crate__api__disconnect_receiving_impl(ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__queue_files_impl(ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__read_ticket_impl(ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__receive_tickets_impl(ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__skip_file_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__start_engine_impl(ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__stop_receiving_impl(ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__queue_files_impl(ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__read_ticket_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__receive_tickets_impl(ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__skip_file_impl(ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__start_engine_impl(ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__stop_receiving_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -906,6 +1019,50 @@ impl flutter_rust_bridge::IntoDart for crate::api::ListedFile {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::ListedFile {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::ListedFile> for crate::api::ListedFile {
     fn into_into_dart(self) -> crate::api::ListedFile {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::PdfCheck {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [self.locked.into_into_dart().into_dart(), self.issue.into_into_dart().into_dart()].into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::PdfCheck {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::PdfCheck> for crate::api::PdfCheck {
+    fn into_into_dart(self) -> crate::api::PdfCheck {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::PdfDone {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [self.saved.into_into_dart().into_dart(), self.issue.into_into_dart().into_dart()].into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::PdfDone {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::PdfDone> for crate::api::PdfDone {
+    fn into_into_dart(self) -> crate::api::PdfDone {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::PdfIssue {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::NotPdf => 0.into_dart(),
+            Self::TooBig => 1.into_dart(),
+            Self::WrongPassword => 2.into_dart(),
+            Self::AlreadyLocked => 3.into_dart(),
+            Self::NotLocked => 4.into_dart(),
+            Self::Unreadable => 5.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::PdfIssue {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::PdfIssue> for crate::api::PdfIssue {
+    fn into_into_dart(self) -> crate::api::PdfIssue {
         self
     }
 }
@@ -1202,6 +1359,16 @@ impl SseEncode for Option<i64> {
     }
 }
 
+impl SseEncode for Option<crate::api::PdfIssue> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::PdfIssue>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::api::WifiInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1209,6 +1376,42 @@ impl SseEncode for Option<crate::api::WifiInfo> {
         if let Some(value) = self {
             <crate::api::WifiInfo>::sse_encode(value, serializer);
         }
+    }
+}
+
+impl SseEncode for crate::api::PdfCheck {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.locked, serializer);
+        <Option<crate::api::PdfIssue>>::sse_encode(self.issue, serializer);
+    }
+}
+
+impl SseEncode for crate::api::PdfDone {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<String>>::sse_encode(self.saved, serializer);
+        <Option<crate::api::PdfIssue>>::sse_encode(self.issue, serializer);
+    }
+}
+
+impl SseEncode for crate::api::PdfIssue {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::PdfIssue::NotPdf => 0,
+                crate::api::PdfIssue::TooBig => 1,
+                crate::api::PdfIssue::WrongPassword => 2,
+                crate::api::PdfIssue::AlreadyLocked => 3,
+                crate::api::PdfIssue::NotLocked => 4,
+                crate::api::PdfIssue::Unreadable => 5,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 

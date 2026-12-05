@@ -62,6 +62,14 @@ over a USB cable are dropped unless Receive is open.
   Android 11 and later.
 - The QR scanner is Google's code scanner, so the app has no camera permission.
 
+## PDF lock
+
+- A locked PDF uses the standard PDF password handler with AES-256 (PDF 2.0), so any PDF app opens
+  it. It is only as strong as the password: Nearvolt can't recover a forgotten one.
+- Everything happens on the phone, offline. The password is held in memory only while the PDF is
+  processed, is never written to the log, and the original file is never changed.
+- Results are written to a temporary file and renamed, so a failure leaves no half-written PDF.
+
 ## Updates
 
 - Release APKs are signed with the Nearvolt release key, which never enters the

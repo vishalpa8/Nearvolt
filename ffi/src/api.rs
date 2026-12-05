@@ -11,6 +11,7 @@ use flutter_rust_bridge::frb;
 use futures::FutureExt;
 use nearvolt_core::protocol::{FileEntry, SKIP_VERSION};
 use nearvolt_core::transfer as core_kind;
+use nearvolt_core::pdf::{self, PdfProblem};
 use nearvolt_core::util::AbortOnDrop;
 use nearvolt_core::{
     connect as connect_peer, plan_batches, Approver, Command, Event, EventSender, FileSet, Identity, Link, MuxLink,
@@ -515,6 +516,67 @@ fn usb_stream(fd: i32) -> Result<RawStream> {
     Ok(Box::new(tokio::net::UnixStream::from_std(socket)?))
 }
 
+/// Why a PDF could not be checked, locked or unlocked.
+#[derive(Clone, Copy)]
+pub enum PdfIssue {
+    NotPdf,
+    TooBig,
+    WrongPassword,
+    AlreadyLocked,
+    NotLocked,
+    Unreadable,
+}
+
+impl From<PdfProblem> for PdfIssue {
+    fn from(problem: PdfProblem) -> Self {
+        match problem {
+            PdfProblem::NotPdf => PdfIssue::NotPdf,
+            PdfProblem::TooBig => PdfIssue::TooBig,
+            PdfProblem::WrongPassword => PdfIssue::WrongPassword,
+            PdfProblem::AlreadyLocked => PdfIssue::AlreadyLocked,
+            PdfProblem::NotLocked => PdfIssue::NotLocked,
+            PdfProblem::Unreadable => PdfIssue::Unreadable,
+        }
+    }
+}
+
+/// Whether a picked PDF has a password, or why that can't be told.
+pub struct PdfCheck {
+    pub locked: bool,
+    pub issue: Option<PdfIssue>,
+}
+
+/// The new file's path, or why there is none.
+pub struct PdfDone {
+    pub saved: Option<String>,
+    pub issue: Option<PdfIssue>,
+}
+
+/// Looks at the first picked file (`source_token`) to see whether it has a password.
+pub fn pdf_check(source_token: i64) -> PdfCheck {
+    let checked = picked_files(source_token).open(0).map_err(|_| PdfProblem::Unreadable).and_then(pdf::is_locked);
+    match checked {
+        Ok(locked) => PdfCheck { locked, issue: None },
+        Err(problem) => PdfCheck { locked: false, issue: Some(problem.into()) },
+    }
+}
+
+/// Locks (`lock`) or unlocks the first picked file with `password` and saves the copy in
+/// `dest_dir`, named after `name`. The password is only used here and never kept or logged.
+pub fn pdf_protect(source_token: i64, name: String, password: String, dest_dir: String, lock: bool) -> PdfDone {
+    let result = picked_files(source_token).open(0).map_err(|_| PdfProblem::Unreadable).and_then(|file| {
+        let (bytes, suffix) = if lock {
+            (pdf::lock_bytes(file, &password)?, "locked")
+        } else {
+            (pdf::unlock_bytes(file, &password)?, "unlocked")
+        };
+        pdf::save(std::path::Path::new(&dest_dir), &name, suffix, &bytes)
+    });
+    match result {
+        Ok(path) => PdfDone { saved: Some(path.to_string_lossy().into_owned()), issue: None },
+        Err(problem) => PdfDone { saved: None, issue: Some(problem.into()) },
+    }
+}
 #[cfg(not(unix))]
 fn usb_stream(_fd: i32) -> Result<RawStream> {
     anyhow::bail!("USB links are only available on Android")

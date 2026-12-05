@@ -46,6 +46,17 @@ abstract interface class TransferEngine {
 
   Future<Selection?> pickFolder();
 
+  /// Lets the user pick one PDF and checks whether it has a password. Null when they back
+  /// out. Throws [PdfException] when the file isn't a PDF that can be read.
+  Future<PdfPick?> pickPdf();
+
+  /// Saves a locked ([lock]) or unlocked copy of [pdf] in the Nearvolt folder of Downloads
+  /// and returns its path. The original is untouched. Throws [PdfException].
+  Future<String> protectPdf(PdfPick pdf, String password, {required bool lock});
+
+  /// The user is done with a picked PDF.
+  void releasePdf(PdfPick pdf);
+
   /// Connects to `to` and keeps the connection, reconnecting the same way
   /// whenever the link drops, until [disconnect]. Each event is the whole
   /// connection as it is now.

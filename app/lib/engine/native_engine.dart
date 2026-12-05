@@ -195,6 +195,44 @@ class NativeEngine implements TransferEngine, NearvoltEvents {
   Future<Selection?> pickFiles() async => _selection(await _platform.pickFiles());
 
   @override
+  Future<PdfPick?> pickPdf() async {
+    final result = await _platform.pickPdf();
+    final file = result?.files.firstOrNull;
+    if (result == null || file == null) return null;
+    final check = await rust.pdfCheck(sourceToken: result.token);
+    if (check.issue case final issue?) {
+      _platform.releaseSelection(result.token);
+      throw PdfException(_failure(issue));
+    }
+    return PdfPick(token: result.token, name: file.path, size: file.size, locked: check.locked);
+  }
+
+  @override
+  Future<String> protectPdf(PdfPick pdf, String password, {required bool lock}) async {
+    final done = await rust.pdfProtect(
+      sourceToken: pdf.token,
+      name: pdf.name,
+      password: password,
+      destDir: _device.downloadDir,
+      lock: lock,
+    );
+    if (done.issue case final issue?) throw PdfException(_failure(issue));
+    return done.saved!;
+  }
+
+  @override
+  void releasePdf(PdfPick pdf) => _platform.releaseSelection(pdf.token);
+
+  PdfFailure _failure(rust.PdfIssue issue) => switch (issue) {
+    rust.PdfIssue.notPdf => PdfFailure.notPdf,
+    rust.PdfIssue.tooBig => PdfFailure.tooBig,
+    rust.PdfIssue.wrongPassword => PdfFailure.wrongPassword,
+    rust.PdfIssue.alreadyLocked => PdfFailure.alreadyLocked,
+    rust.PdfIssue.notLocked => PdfFailure.notLocked,
+    rust.PdfIssue.unreadable => PdfFailure.unreadable,
+  };
+
+  @override
   Future<Selection?> pickFolder() async => _selection(await _platform.pickFolder());
 
   Selection? _selection(PickResult? result) => result == null

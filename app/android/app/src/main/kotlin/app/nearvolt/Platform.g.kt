@@ -783,6 +783,8 @@ interface NearvoltPlatform {
    */
   suspend fun fix(requirement: Requirement): Readiness
   suspend fun pickFiles(): PickResult?
+  /** One PDF, for locking or unlocking. Null when the user backs out. */
+  suspend fun pickPdf(): PickResult?
   suspend fun pickFolder(): PickResult?
   /**
    * The batch made from this pick is over: forget the files and give back the
@@ -950,6 +952,23 @@ interface NearvoltPlatform {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.pickFiles())
+              } catch (exception: Throwable) {
+                PlatformPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.nearvolt.NearvoltPlatform.pickPdf$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.pickPdf())
               } catch (exception: Throwable) {
                 PlatformPigeonUtils.wrapError(exception)
               }

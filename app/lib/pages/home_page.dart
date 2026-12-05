@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../ui/molecules.dart';
 import '../ui/organisms.dart';
 import '../ui/templates.dart';
+import 'pdf_page.dart';
 import 'receive_page.dart';
 import 'send_page.dart';
 
@@ -226,6 +227,14 @@ class _HomePageState extends State<HomePage> {
           style: text.bodyLarge?.copyWith(color: AppColors.textSecondary),
         ),
         const Spacer(flex: 2),
+        // Not about another phone, so it sits quietly above the two ways to move files.
+        ToolRow(
+          icon: Icons.lock_outline_rounded,
+          title: 'PDF lock',
+          detail: 'Lock or unlock a PDF with a password',
+          onTap: () => _open(PdfPage(engine: engine)),
+        ),
+        const SizedBox(height: Space.m),
       ],
     );
   }

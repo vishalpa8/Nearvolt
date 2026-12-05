@@ -163,6 +163,10 @@ abstract class NearvoltPlatform {
   @async
   PickResult? pickFiles();
 
+  /// One PDF, for locking or unlocking. Null when the user backs out.
+  @async
+  PickResult? pickPdf();
+
   @async
   PickResult? pickFolder();
 

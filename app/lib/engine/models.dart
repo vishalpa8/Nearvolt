@@ -54,6 +54,28 @@ class Peer {
   final String? ticket;
 }
 
+/// A PDF picked for locking or unlocking, and whether it has a password already.
+class PdfPick {
+  const PdfPick({required this.token, required this.name, required this.size, required this.locked});
+
+  final int token;
+  final String name;
+  final int size;
+  final bool locked;
+}
+
+/// Why a PDF couldn't be locked or unlocked.
+enum PdfFailure { notPdf, tooBig, wrongPassword, alreadyLocked, notLocked, unreadable }
+
+class PdfException implements Exception {
+  const PdfException(this.failure);
+
+  final PdfFailure failure;
+
+  @override
+  String toString() => 'PdfException(${failure.name})';
+}
+
 class SelectedFile {
   const SelectedFile({required this.path, required this.size, this.modifiedMs});
 

@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart' show PlatformException;
 
 import '../ui/format.dart' show filesLabel;
-import 'models.dart' show Batch, BatchState, Connection, LinkPhase, SetupProblem;
+import 'models.dart' show Batch, BatchState, Connection, LinkPhase, PdfFailure, SetupProblem;
 import 'rust/api.dart' show FailureKind;
 
 /// Every failure the app shows is worded here, and only here. The engine reports
@@ -137,3 +137,13 @@ TransferNote transferNote(Connection c, {required bool sending, required String 
   }
   return TransferNote(title, sending ? 'Ready to send' : 'Ready to receive', null);
 }
+
+/// Why a PDF couldn't be locked or unlocked, and what to do.
+String pdfFailureText(PdfFailure failure) => switch (failure) {
+  PdfFailure.notPdf => "That file isn't a PDF Nearvolt can read. Pick a different one.",
+  PdfFailure.tooBig => 'That PDF is too large to lock here (the limit is 200 MB).',
+  PdfFailure.wrongPassword => "That password doesn't open this PDF. Check it and try again.",
+  PdfFailure.alreadyLocked => 'This PDF already has a password.',
+  PdfFailure.notLocked => "This PDF doesn't have a password, so there's nothing to unlock.",
+  PdfFailure.unreadable => "The PDF couldn't be read or saved. Check that there's room on this phone and try again.",
+};

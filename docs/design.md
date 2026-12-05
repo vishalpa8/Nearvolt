@@ -78,11 +78,16 @@ Numbers in progress views use tabular figures so they don't jitter.
 
 Golden screenshots of each one are in [app/test/goldens](../app/test/goldens).
 
-1. **Home.** Two large cards, Send and Receive, "Check for updates" and, at the far right of the top bar, an arrow button that sends
+1. **Home.** Two large cards, Send and Receive, a wide quieter "PDF lock" row above them, "Check for updates" and, at the far right of the top bar, an arrow button that sends
    this app's own APK file straight to the phone's share sheet, with nothing to choose
    first (at very large text the update button becomes an icon). A new version, found by that button or by the quiet check a few seconds
    after opening (and every 6 hours), is offered first and installed only on Update.
    Nothing looks for other phones until a way to connect is chosen.
+1a. **PDF lock.** Choose one PDF; the page says whether it is locked. A PDF without a password
+   asks for a password twice and saves `name-locked.pdf`; a locked one asks for its password and
+   saves `name-unlocked.pdf`. Both go in Downloads/Nearvolt (never over an existing file) and the
+   original is untouched. Wrong password, not a PDF, too large (200 MB) and already or not locked
+   each have their own plain message.
 2. **Send.** An optional "Choose files" step, then "How do you want to connect?"
    with three choices: Tap phones (only on phones with NFC), Scan code and
    USB cable, each saying how fast it usually is (tap and scan 40 to 60 MB/s over Wi-Fi Direct,

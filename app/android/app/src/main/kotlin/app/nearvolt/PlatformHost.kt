@@ -210,6 +210,14 @@ class PlatformHost(private val activity: MainActivity, private val events: Nearv
         return if (uris.isEmpty()) null else withContext(Dispatchers.IO) { NativeBridge.fromDocuments(uris) }
     }
 
+    override suspend fun pickPdf(): PickResult? {
+        val uri = try {
+            activity.pickPdf.launch(arrayOf("application/pdf"))
+        } catch (_: CancellationException) {
+            return null
+        } ?: return null
+        return withContext(Dispatchers.IO) { NativeBridge.fromDocuments(listOf(uri)) }
+    }
     override suspend fun pickFolder(): PickResult? {
         val tree = try {
             activity.pickFolder.launch(null)

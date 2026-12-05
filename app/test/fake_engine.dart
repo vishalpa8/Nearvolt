@@ -99,6 +99,36 @@ class FakeEngine implements TransferEngine {
   @override
   Future<Selection?> pickFolder() async => album;
 
+  /// What the next PDF pick finds: null when the user backs out.
+  PdfPick? pdf = const PdfPick(token: 9, name: 'invoice.pdf', size: 2516582, locked: false);
+
+  /// Set to make a pick, or a lock or unlock, fail.
+  PdfFailure? pdfPickFails;
+  PdfFailure? pdfFails;
+
+  /// The password that opens a locked [pdf]; the passwords asked to lock and unlock so far.
+  String pdfPassword = 'right';
+  final protected = <(String, bool)>[];
+  var pdfReleased = 0;
+
+  @override
+  Future<PdfPick?> pickPdf() async {
+    if (pdfPickFails case final failure?) throw PdfException(failure);
+    return pdf;
+  }
+
+  @override
+  Future<String> protectPdf(PdfPick pdf, String password, {required bool lock}) async {
+    protected.add((password, lock));
+    if (pdfFails case final failure?) throw PdfException(failure);
+    if (!lock && password != pdfPassword) throw const PdfException(PdfFailure.wrongPassword);
+    final stem = pdf.name.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '');
+    return '/storage/emulated/0/Download/Nearvolt/$stem-${lock ? 'locked' : 'unlocked'}.pdf';
+  }
+
+  @override
+  void releasePdf(PdfPick pdf) => pdfReleased++;
+
   @override
   Future<String?> scanCode() async {
     scans++;

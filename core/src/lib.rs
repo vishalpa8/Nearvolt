@@ -3,6 +3,7 @@
 
 pub mod identity;
 pub mod pairing;
+pub mod pdf;
 pub mod protocol;
 pub mod safety;
 pub mod transfer;

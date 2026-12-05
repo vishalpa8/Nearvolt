@@ -9,48 +9,32 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `batch`, `drive`, `engine`, `forward`, `new`, `picked_files`, `start_connection`, `usb_stream`, `with_progress`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Engine`, `Receiving`, `Sending`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `from`, `from`
 
 /// Loads or creates this device's identity in `data_dir`. Safe to call again.
 void startEngine({required String dataDir, required String deviceName}) =>
-    RustLib.instance.api.crateApiStartEngine(
-      dataDir: dataDir,
-      deviceName: deviceName,
-    );
+    RustLib.instance.api.crateApiStartEngine(dataDir: dataDir, deviceName: deviceName);
 
-TicketInfo readTicket({required String text}) =>
-    RustLib.instance.api.crateApiReadTicket(text: text);
+TicketInfo readTicket({required String text}) => RustLib.instance.api.crateApiReadTicket(text: text);
 
 /// Opens Receive: waits for one phone to connect, then receives its batches until
 /// either phone disconnects. Files go to `dest_dir`; journals for interrupted
 /// transfers go to `journal_dir`. With `cable_only` it listens on the USB cable alone.
-Stream<TransferEvent> receive({
-  required String destDir,
-  required String journalDir,
-  required bool cableOnly,
-}) => RustLib.instance.api.crateApiReceive(
-  destDir: destDir,
-  journalDir: journalDir,
-  cableOnly: cableOnly,
-);
+Stream<TransferEvent> receive({required String destDir, required String journalDir, required bool cableOnly}) =>
+    RustLib.instance.api.crateApiReceive(destDir: destDir, journalDir: journalDir, cableOnly: cableOnly);
 
 /// Tickets for the open receive session. Call again once a Wi-Fi Direct group is
 /// up, so the tickets carry its details and address.
-ReceiveTickets receiveTickets({WifiInfo? wifi}) =>
-    RustLib.instance.api.crateApiReceiveTickets(wifi: wifi);
+ReceiveTickets receiveTickets({WifiInfo? wifi}) => RustLib.instance.api.crateApiReceiveTickets(wifi: wifi);
 
 /// Answers the `Request` event with this `request_id`. Returns false when that
 /// question is gone, for example because the phone asking has left.
 bool answerRequest({required PlatformInt64 requestId, required bool accept}) =>
-    RustLib.instance.api.crateApiAnswerRequest(
-      requestId: requestId,
-      accept: accept,
-    );
+    RustLib.instance.api.crateApiAnswerRequest(requestId: requestId, accept: accept);
 
 /// Ends the receiving side's connection; the sender is told, so it stops
 /// reconnecting. Receive then ends with `Disconnected`.
-void disconnectReceiving() =>
-    RustLib.instance.api.crateApiDisconnectReceiving();
+void disconnectReceiving() => RustLib.instance.api.crateApiDisconnectReceiving();
 
 /// Closes Receive at once, for example when the page goes away.
 void stopReceiving() => RustLib.instance.api.crateApiStopReceiving();
@@ -59,13 +43,8 @@ void stopReceiving() => RustLib.instance.api.crateApiStopReceiving();
 /// the same way whenever the link drops, until `disconnect`. With
 /// `direct_address`, the address of a Wi-Fi Direct group this phone has joined,
 /// only that address is used; otherwise every address in the ticket is tried.
-Stream<TransferEvent> connect({
-  required String ticket,
-  String? directAddress,
-}) => RustLib.instance.api.crateApiConnect(
-  ticket: ticket,
-  directAddress: directAddress,
-);
+Stream<TransferEvent> connect({required String ticket, String? directAddress}) =>
+    RustLib.instance.api.crateApiConnect(ticket: ticket, directAddress: directAddress);
 
 /// Connects over the USB cable. With no ticket to pin, both phones confirm a code.
 Stream<TransferEvent> connectUsb() => RustLib.instance.api.crateApiConnectUsb();
@@ -74,13 +53,8 @@ Stream<TransferEvent> connectUsb() => RustLib.instance.api.crateApiConnectUsb();
 /// connection. Batches are sent one after another, numbered from 0. A very large
 /// selection is cut into several batches; the result lists how many files go in
 /// each, in order, so the app can show the same batches.
-Uint32List queueFiles({
-  required PlatformInt64 sourceToken,
-  required List<SourceFile> files,
-}) => RustLib.instance.api.crateApiQueueFiles(
-  sourceToken: sourceToken,
-  files: files,
-);
+Uint32List queueFiles({required PlatformInt64 sourceToken, required List<SourceFile> files}) =>
+    RustLib.instance.api.crateApiQueueFiles(sourceToken: sourceToken, files: files);
 
 /// Ends the sending side's connection, even in the middle of a batch; the
 /// receiver is told. The connection then ends with `Disconnected`.
@@ -95,17 +69,32 @@ bool cancelBatch({required int batch, required bool sending}) =>
 /// Skips one file (`file` is its position in the batch) without touching the rest.
 /// Returns false when the other phone's version can't do this, so the app can say so.
 bool skipFile({required int batch, required int file, required bool sending}) =>
-    RustLib.instance.api.crateApiSkipFile(
-      batch: batch,
-      file: file,
-      sending: sending,
-    );
+    RustLib.instance.api.crateApiSkipFile(batch: batch, file: file, sending: sending);
 
 /// A USB cable to another phone is ready: `fd` is a stream socket the engine now
 /// owns. `host` is true on the phone powering the cable, so the two ends differ.
 /// Streams the other phone opens go to Receive while it is open.
-void attachUsb({required int fd, required bool host}) =>
-    RustLib.instance.api.crateApiAttachUsb(fd: fd, host: host);
+void attachUsb({required int fd, required bool host}) => RustLib.instance.api.crateApiAttachUsb(fd: fd, host: host);
+
+/// Looks at the first picked file (`source_token`) to see whether it has a password.
+Future<PdfCheck> pdfCheck({required PlatformInt64 sourceToken}) =>
+    RustLib.instance.api.crateApiPdfCheck(sourceToken: sourceToken);
+
+/// Locks (`lock`) or unlocks the first picked file with `password` and saves the copy in
+/// `dest_dir`, named after `name`. The password is only used here and never kept or logged.
+Future<PdfDone> pdfProtect({
+  required PlatformInt64 sourceToken,
+  required String name,
+  required String password,
+  required String destDir,
+  required bool lock,
+}) => RustLib.instance.api.crateApiPdfProtect(
+  sourceToken: sourceToken,
+  name: name,
+  password: password,
+  destDir: destDir,
+  lock: lock,
+);
 
 enum EventKind {
   /// Receive is open; `receive_tickets` is ready.
@@ -192,10 +181,7 @@ class FileBytes {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is FileBytes &&
-          runtimeType == other.runtimeType &&
-          file == other.file &&
-          bytes == other.bytes;
+      other is FileBytes && runtimeType == other.runtimeType && file == other.file && bytes == other.bytes;
 }
 
 class ListedFile {
@@ -210,11 +196,43 @@ class ListedFile {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is ListedFile &&
-          runtimeType == other.runtimeType &&
-          path == other.path &&
-          size == other.size;
+      other is ListedFile && runtimeType == other.runtimeType && path == other.path && size == other.size;
 }
+
+/// Whether a picked PDF has a password, or why that can't be told.
+class PdfCheck {
+  final bool locked;
+  final PdfIssue? issue;
+
+  const PdfCheck({required this.locked, this.issue});
+
+  @override
+  int get hashCode => locked.hashCode ^ issue.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PdfCheck && runtimeType == other.runtimeType && locked == other.locked && issue == other.issue;
+}
+
+/// The new file's path, or why there is none.
+class PdfDone {
+  final String? saved;
+  final PdfIssue? issue;
+
+  const PdfDone({this.saved, this.issue});
+
+  @override
+  int get hashCode => saved.hashCode ^ issue.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PdfDone && runtimeType == other.runtimeType && saved == other.saved && issue == other.issue;
+}
+
+/// Why a PDF could not be checked, locked or unlocked.
+enum PdfIssue { notPdf, tooBig, wrongPassword, alreadyLocked, notLocked, unreadable }
 
 class ReceiveTickets {
   /// For the QR code: includes the secret, and the receiver still asks.
@@ -224,15 +242,10 @@ class ReceiveTickets {
   final String tapTicket;
   final int port;
 
-  const ReceiveTickets({
-    required this.privateTicket,
-    required this.tapTicket,
-    required this.port,
-  });
+  const ReceiveTickets({required this.privateTicket, required this.tapTicket, required this.port});
 
   @override
-  int get hashCode =>
-      privateTicket.hashCode ^ tapTicket.hashCode ^ port.hashCode;
+  int get hashCode => privateTicket.hashCode ^ tapTicket.hashCode ^ port.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -382,11 +395,7 @@ class WifiInfo {
   /// MHz.
   final int frequency;
 
-  const WifiInfo({
-    required this.ssid,
-    required this.passphrase,
-    required this.frequency,
-  });
+  const WifiInfo({required this.ssid, required this.passphrase, required this.frequency});
 
   @override
   int get hashCode => ssid.hashCode ^ passphrase.hashCode ^ frequency.hashCode;

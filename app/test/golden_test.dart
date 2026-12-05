@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nearvolt/app.dart';
 import 'package:nearvolt/engine/models.dart';
 import 'package:nearvolt/pages/connection_page.dart';
+import 'package:nearvolt/pages/pdf_page.dart';
 import 'package:nearvolt/pages/receive_page.dart';
 import 'package:nearvolt/theme.dart';
 
@@ -72,6 +73,31 @@ void main() {
     await shoot('home');
   });
 
+  testWidgets('pdf lock', (tester) async {
+    await phone(tester, screen(PdfPage(engine: engine)));
+    await tester.pumpAndSettle();
+    await shoot('pdf_empty');
+    await tester.tap(find.text('Choose a PDF'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText).at(0), 'secret');
+    await tester.enterText(find.byType(EditableText).at(1), 'secret');
+    await tester.pumpAndSettle();
+    await shoot('pdf_lock');
+    await tester.tap(find.text('Lock PDF'));
+    await tester.pumpAndSettle();
+    await shoot('pdf_done');
+  });
+
+  testWidgets('pdf unlock', (tester) async {
+    engine.pdf = const PdfPick(token: 4, name: 'statement.pdf', size: 900000, locked: true);
+    await phone(tester, screen(PdfPage(engine: engine)));
+    await tester.tap(find.text('Choose a PDF'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'wrong');
+    await tester.tap(find.text('Unlock PDF'));
+    await tester.pumpAndSettle();
+    await shoot('pdf_unlock');
+  });
   testWidgets('update', (tester) async {
     engine.update = '0.1.9';
     await phone(tester, NearvoltApp(engine: engine, profile: profile));
